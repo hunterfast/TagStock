@@ -83,6 +83,24 @@ jobs:
           done
           exit 1
 
+      # Nur auf Wunsch - "[bilder]" in der Commit-Nachricht: Bildschirmfotos der
+      # App mit Beispieldaten, abgelegt in der Veroeffentlichung
+      # "bildschirmfotos". Verhindert nie eine Auslieferung.
+      - name: Bildschirmfotos
+        if: contains(github.event.head_commit.message, '[bilder]')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAGSTOCK_BILDER: ${{ github.workspace }}/bildschirmfotos
+        run: |
+          ./gradlew --no-daemon testDebugUnitTest --tests de.tagstock.BildschirmfotoTest --rerun
+          ls -la "$TAGSTOCK_BILDER"
+          if ! gh release view bildschirmfotos >/dev/null 2>&1; then
+            gh release create bildschirmfotos --prerelease --title "Bildschirmfotos" \
+              --notes "Automatisch erzeugte Bildschirmfotos der App mit Beispieldaten."
+          fi
+          gh release upload bildschirmfotos "$TAGSTOCK_BILDER"/*.png --clobber
+
       - name: Lint
         run: |
           ./gradlew --no-daemon lintDebug || {
