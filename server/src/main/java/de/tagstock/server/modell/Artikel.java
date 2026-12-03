@@ -30,6 +30,13 @@ public class Artikel {
     /** Reste der angebrochenen Packungen, etwa "2,3" - mehrere sind moeglich. */
     public String angebrochen;
 
+    /**
+     * Faellt der Bestand darunter (in Stueck), steht der Artikel auf der
+     * Einkaufsliste; 0 = egal. null nur in Eingaben von Apps, die das Feld
+     * noch nicht kennen - dann bleibt, was auf dem Server steht.
+     */
+    public Integer mindestbestand;
+
     /** true, wenn dieser Eintrag selbst etwas aufnimmt - Box, Schublade, Regal. */
     public boolean istBehaelter;
 

@@ -279,5 +279,6 @@ dialog .inhalt { padding: 16px; max-height: 65vh; overflow: auto; }
 .mengegross { font-weight: 700; font-size: 1.05rem; }
 .mengegross.leerbestand { color: var(--fehlt); }
 .mengeklein { font-size: .78rem; color: var(--marke); font-weight: 600; }
+.mengegross.knapp, .mengeklein.knapp { color: #f97316; }
 
 .mengeknoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

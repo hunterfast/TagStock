@@ -102,6 +102,7 @@ public final class Sicherung {
         o.put("ist_verpackung", artikel.istVerpackung);
         o.put("packungs_groesse", artikel.packungsGroesse);
         o.put("angebrochen", text(artikel.angebrochen));
+        o.put("mindestbestand", artikel.mindestbestand);
         // Behaelter - ohne sie waeren danach alle Boxen leer.
         o.put("ist_behaelter", artikel.istBehaelter);
         o.put("behaelter_art", text(artikel.behaelterArt));
@@ -173,6 +174,7 @@ public final class Sicherung {
         artikel.istVerpackung = o.optBoolean("ist_verpackung", false);
         artikel.packungsGroesse = o.optInt("packungs_groesse", 0);
         artikel.angebrochen = textOderNull(o, "angebrochen");
+        artikel.mindestbestand = Math.max(0, o.optInt("mindestbestand", 0));
         artikel.istBehaelter = o.optBoolean("ist_behaelter", false);
         artikel.behaelterArt = textOderNull(o, "behaelter_art");
         artikel.behaelterKennung = textOderNull(o, "behaelter_kennung");
@@ -218,7 +220,7 @@ public final class Sicherung {
         csv.append('\uFEFF');
         csv.append(zeile("Name", "Beschreibung", "Kategorie", "Standort", "Lagerort", "Status",
                 "Verliehen an", "Rückgabe", "Kennung", "Zuletzt gescannt", "Geändert am",
-                "Stück", "Packungen", "Je Packung", "Liegt in"));
+                "Stück", "Packungen", "Je Packung", "Liegt in", "Mindestbestand"));
 
         for (Artikel artikel : bestand.artikel) {
             csv.append(zeile(
@@ -236,7 +238,8 @@ public final class Sicherung {
                     String.valueOf(Packungen.gesamt(artikel)),
                     verpackt(artikel) ? String.valueOf(artikel.menge) : "",
                     verpackt(artikel) ? String.valueOf(artikel.packungsGroesse) : "",
-                    behaelterName(bestand, artikel.behaelterKennung)));
+                    behaelterName(bestand, artikel.behaelterKennung),
+                    artikel.mindestbestand > 0 ? String.valueOf(artikel.mindestbestand) : ""));
         }
         return csv.toString();
     }

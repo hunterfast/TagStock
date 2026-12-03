@@ -32,6 +32,11 @@ Server läuft die App vollständig allein auf dem Gerät.
 - Banner für **überfällige** Ausleihen und für Artikel, die zu lange nicht
   gescannt wurden (Warnschwelle je Artikel: halbjährlich, jährlich, alle zwei
   Jahre oder nie).
+- **Sortierung** wählbar: Name A–Z (Vorgabe), Standort, Menge (wenig zuerst)
+  oder zuletzt geändert. Die Wahl bleibt gespeichert; die Suche wartet einen
+  Wimpernschlag, bis man fertig getippt hat.
+- **Orte**: der Bestand als Baum – Werkstatt → Regal A → IKEA-Box → Inhalt,
+  mit Anzahl je Ebene.
 - **Mehrfachauswahl**: Status setzen, Standort ändern, Etikettenbogen als PDF.
 
 ### Menge und Verpackungseinheit
@@ -49,6 +54,12 @@ immer 1 und über − / + oder Eintippen änderbar. Bei Packungen wird zuerst di
 angebrochene geleert, dann die nächste angebrochen; *Zugang* zählt dabei
 Packungen, sonst Stück. Fällt der Bestand auf 0, wird die Zahl rot und der
 Status wandert auf *nicht vorhanden* – kommt etwas herein, wieder zurück.
+Nach jeder Buchung bietet die App ein paar Sekunden lang **Rückgängig** an.
+
+Mit einem **Mindestbestand** (in Stück) kommt ein Artikel auf die
+**Einkaufsliste**, sobald weniger da ist: oranger Hinweis oben in der Liste,
+orange Zahl am Artikel, und die Liste lässt sich per WhatsApp, Mail & Co.
+teilen. Verliehenes und Behälter zählen nicht mit.
 
 ### Behälter – ein Lager im Lager
 Eine Ikea-Box, eine Schublade, ein Regal: Wer etwas wegstellt, legt es als
@@ -76,9 +87,12 @@ Danach lässt sich hineinräumen.
 - **NFC-Tags** parallel über den Reader-Mode: gelesen werden Tag-UID und, falls
   vorhanden, der NDEF-Inhalt. Leere Tags lassen sich aus der Detailansicht
   beschreiben.
-- Drei Betriebsarten: **einzeln** (Treffer öffnen), **sammeln** (Liste aufbauen
-  und gemeinsam buchen) und **Dauerscan** (jeder Treffer wird sofort als gesehen
-  gebucht). Taschenlampe und manuelle Eingabe als Rückfallebene.
+- Vier Betriebsarten: **einzeln** (Treffer öffnen), **sammeln** (Liste aufbauen
+  und gemeinsam buchen), **Dauerscan** (jeder Treffer wird sofort als gesehen
+  gebucht) und **Entnehmen** (scannen, Menge bestätigen, nächstes Teil).
+  Taschenlampe und manuelle Eingabe als Rückfallebene.
+- **Schnellzugriff**: lange auf das App-Symbol drücken – *Scannen*,
+  *Entnehmen*, *Neuer Artikel*.
 - Ein unbekannter Code führt direkt ins Formular – mit der Kennung schon drin.
 - **Handelsnummern werden geprüft, ohne Netz:** Prüfziffer nach GS1 sowie Art
   und Herkunft der Nummer (EAN-13, UPC-A, Buch, Pfandmarke, hausinterner
@@ -90,10 +104,15 @@ Danach lässt sich hineinräumen.
   höchstens einmal nach draußen.
 
 ### Detailansicht
-Status und Standort in einem Schritt wechseln, QR-Code des Artikels, die
-Standort-Historie und das vollständige Änderungsprotokoll mit Namen. Aus dem Menü:
-bearbeiten, **Etikett** und **Leihbeleg** als PDF, NFC-Tag beschreiben, mit
+Oben die Menge mit Entnehmen und Zugang, darunter „Zuletzt: Entnommen von Anna ·
+vor 5 Minuten". Status und Standort in einem Schritt wechseln, QR-Code des
+Artikels, die Standort-Historie und das vollständige Änderungsprotokoll mit
+Namen. Aus dem Menü: bearbeiten, **als Vorlage kopieren** (alles außer Kennung
+und Foto), **Etikett** und **Leihbeleg** als PDF, NFC-Tag beschreiben, mit
 Server eine **Ausleihe anfragen**, löschen.
+
+Das Formular ist gegliedert in Grunddaten, Menge und Ort; Status, Ausleihe und
+Scan-Warnung sind zugeklappt, oben steht, was eingestellt ist.
 
 ### Kategorien
 Frei pflegbar, mit eigener Reihenfolge; ein neues Team startet mit acht
@@ -121,6 +140,10 @@ legst ein Team an oder trittst per Einladungscode einem bei.
   offen ist, sobald ein Netz dazukommt – WLAN oder VPN – und stündlich im
   Hintergrund; dazu jederzeit per Ziehen in der Bestandsliste. Eigene Änderungen
   gehen hoch, fremde kommen herunter, das Protokoll eingeschlossen.
+- Die **Wolke oben** zeigt, wie es steht: Haken – alles abgeglichen; Pfeil –
+  Änderungen warten; durchgestrichen – Server gerade nicht erreichbar. Ein Tipp
+  darauf zeigt Einzelheiten und gleicht sofort ab.
+- Der Reiter **Anfragen** erscheint nur im Team und trägt die Zahl der offenen.
   Löschungen kommen als Merkmal mit.
 - **Zusammenführen statt Überschreiben.** Haben zwei Geräte denselben Artikel
   geändert, bleibt beides: Mengen werden verrechnet (von 10 nimmt das eine 2,
@@ -232,7 +255,9 @@ allen Geräten.
   führt die Migrationen aus und prüft das Ergebnis: aus dem Lager wird der
   Standort, aus der Ausleih-Historie das Protokoll, der erste Code wird zur
   Kennung. Room prüft dabei, ob das Schema exakt zu den Entities passt.
-- **ArtikelLogikTest** rechnet Warnungen, Überfälligkeit, Suche und Filter nach.
+- **ArtikelLogikTest** rechnet Warnungen, Überfälligkeit, Suche, Filter,
+  Sortierung und Mindestbestand nach.
+- **OrtsbaumTest** baut den Baum der Orte – samt Behältern im Kreis.
 - **SicherungTest** prüft JSON im Rundlauf und die CSV-Ausgabe samt Maskierung.
 - **GtinTest** rechnet Prüfziffern nach und ordnet Präfixe zu.
 - **PackungenTest** rechnet Mengen, Verpackungseinheiten und Entnahmen nach.
@@ -240,6 +265,9 @@ allen Geräten.
 - **AbgleichTest** gleicht gegen einen kleinen Probeserver ab: Löschungen
   kommen an, und was während der Übertragung geändert wird, geht nicht
   verloren.
+- **BildschirmfotoTest** zeichnet die wichtigsten Bildschirme mit Beispieldaten
+  als PNG – nur auf Wunsch: Steht `[bilder]` in der Commit-Nachricht, legt die
+  CI sie in der Vorabveröffentlichung `bildschirmfotos` ab.
 
 Der Server hat eigene Tests unter `server/src/test`, die ihn hochfahren und die
 Schnittstelle durchgehen (`cd server && ./gradlew test`).

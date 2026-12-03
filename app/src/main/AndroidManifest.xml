@@ -32,6 +32,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Lange auf das App-Symbol druecken: Scannen, Entnehmen, Neuer Artikel -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <activity
@@ -39,6 +43,11 @@
             android:exported="false"
             android:parentActivityName=".ui.MainActivity"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.OrteActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
 
         <activity
             android:name=".ui.EinstellungenActivity"

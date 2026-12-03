@@ -98,6 +98,13 @@ public class Artikel {
     public String angebrochen;
 
     /**
+     * Ab wie viel Stueck nachgekauft werden soll; 0 heisst: egal. Liegt der
+     * Bestand darunter, steht der Artikel auf der Einkaufsliste.
+     */
+    @ColumnInfo(name = "mindestbestand", defaultValue = "0")
+    public int mindestbestand;
+
+    /**
      * true, wenn dieser Eintrag selbst etwas aufnimmt - eine Box, eine
      * Schublade, ein Regal. Also ein Lager im Lager.
      */
@@ -166,6 +173,20 @@ public class Artikel {
         return Packungen.gesamt(this);
     }
 
+    /**
+     * true, wenn der Bestand unter dem Mindestbestand liegt. Verliehenes zaehlt
+     * nicht - es kommt ja wieder -, und ein Behaelter ist kein Vorrat.
+     */
+    public boolean istNachzukaufen() {
+        return mindestbestand > 0 && !istBehaelter && status != ArtikelStatus.VERLIEHEN
+                && gesamtStueck() < mindestbestand;
+    }
+
+    /** Wie viele Stueck bis zum Mindestbestand fehlen. */
+    public int fehlendeStueck() {
+        return Math.max(0, mindestbestand - gesamtStueck());
+    }
+
     /** Wert, der im QR-Code steht: die Kennung, ersatzweise die laufende Nummer. */
     public String qrWert() {
         return rfidUid != null && !rfidUid.isEmpty() ? rfidUid : ("TS-" + id);
@@ -193,6 +214,7 @@ public class Artikel {
         kopie.istVerpackung = istVerpackung;
         kopie.packungsGroesse = packungsGroesse;
         kopie.angebrochen = angebrochen;
+        kopie.mindestbestand = mindestbestand;
         kopie.istBehaelter = istBehaelter;
         kopie.behaelterArt = behaelterArt;
         kopie.behaelterKennung = behaelterKennung;
@@ -221,6 +243,7 @@ public class Artikel {
                 && istVerpackung == andere.istVerpackung
                 && packungsGroesse == andere.packungsGroesse
                 && gleich(angebrochen, andere.angebrochen)
+                && mindestbestand == andere.mindestbestand
                 && istBehaelter == andere.istBehaelter
                 && gleich(behaelterArt, andere.behaelterArt)
                 && gleich(behaelterKennung, andere.behaelterKennung);

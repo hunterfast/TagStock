@@ -19,10 +19,18 @@ import java.util.concurrent.Executors;
 public final class FotoLader {
 
     private static final int MAX_KANTE_PX = 240;
-    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(40) {
+
+    /**
+     * Ein Achtel dessen, was die App an Speicher bekommt - auf einem
+     * gewoehnlichen Handy 30 bis 60 MB, also einige hundert Vorschaubilder
+     * statt bisher fest 40. Gezaehlt wird in Kilobyte.
+     */
+    private static final int CACHE_KB = (int) Math.min(Integer.MAX_VALUE,
+            Runtime.getRuntime().maxMemory() / 1024 / 8);
+    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(CACHE_KB) {
         @Override
         protected int sizeOf(String key, Bitmap value) {
-            return 1;
+            return Math.max(1, value.getByteCount() / 1024);
         }
     };
 

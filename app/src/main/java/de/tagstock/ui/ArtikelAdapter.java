@@ -119,6 +119,7 @@ public class ArtikelAdapter extends ListAdapter<Artikel, ArtikelAdapter.ArtikelH
 
         /** Die gewoehnliche Schriftfarbe der Zahl - 0 heisst: noch unbekannt. */
         private int mengeFarbe;
+        private int gesamtFarbe;
 
         private final ItemArtikelBinding binding;
 
@@ -135,25 +136,36 @@ public class ArtikelAdapter extends ListAdapter<Artikel, ArtikelAdapter.ArtikelH
         private void mengeZeigen(Context context, Artikel artikel) {
             int gesamt = Packungen.gesamt(artikel);
             boolean verpackung = artikel.istVerpackung && artikel.packungsGroesse > 0;
-            // Einzelstuecke sind der Normalfall und brauchen keine Zahl.
-            boolean zeigen = verpackung || artikel.menge != 1;
+            boolean nachkaufen = artikel.istNachzukaufen();
+            // Einzelstuecke sind der Normalfall und brauchen keine Zahl -
+            // ausser, es wird knapp.
+            boolean zeigen = verpackung || artikel.menge != 1 || nachkaufen;
             binding.gruppeMenge.setVisibility(zeigen ? View.VISIBLE : View.GONE);
             if (!zeigen) {
                 return;
             }
             if (mengeFarbe == 0) {
                 mengeFarbe = binding.textMenge.getCurrentTextColor();
+                gesamtFarbe = binding.textMengeGesamt.getCurrentTextColor();
             }
+            int orange = ContextCompat.getColor(context, R.color.status_nachkaufen);
             binding.textMenge.setText(String.valueOf(verpackung ? artikel.menge : gesamt));
             binding.textMenge.setTextColor(gesamt == 0
-                    ? ContextCompat.getColor(context, R.color.status_fehlt) : mengeFarbe);
+                    ? ContextCompat.getColor(context, R.color.status_fehlt)
+                    : nachkaufen ? orange : mengeFarbe);
             binding.textMengeEinheit.setText(context.getString(gesamt == 0
                     ? R.string.menge_leer
                     : verpackung ? R.string.menge_packungen : R.string.menge_stueck));
-            binding.textMengeGesamt.setVisibility(verpackung && gesamt > 0
-                    ? View.VISIBLE : View.GONE);
-            binding.textMengeGesamt.setText(
-                    context.getString(R.string.menge_gesamt_stueck, gesamt));
+
+            String darunter = verpackung && gesamt > 0
+                    ? context.getString(R.string.menge_gesamt_stueck, gesamt) : null;
+            if (nachkaufen && gesamt > 0) {
+                darunter = darunter == null ? context.getString(R.string.liste_nachkaufen)
+                        : darunter + " · " + context.getString(R.string.liste_nachkaufen);
+            }
+            binding.textMengeGesamt.setVisibility(darunter == null ? View.GONE : View.VISIBLE);
+            binding.textMengeGesamt.setText(darunter);
+            binding.textMengeGesamt.setTextColor(nachkaufen ? orange : gesamtFarbe);
         }
 
         void bind(Artikel artikel, Listener listener, boolean auswahlModus, boolean ausgewaehlt,
@@ -179,9 +191,11 @@ public class ArtikelAdapter extends ListAdapter<Artikel, ArtikelAdapter.ArtikelH
             binding.textKennung.setVisibility(hatKennung ? View.VISIBLE : View.GONE);
             binding.textKennung.setText(artikel.rfidUid);
 
-            // Farbstreifen: vermisste Artikel stechen vor dem Status hervor.
-            int streifen = artikel.istVermisst()
-                    ? R.color.status_vermisst : artikel.status.farbeRes;
+            // Farbstreifen: vermisste Artikel stechen vor dem Status hervor,
+            // dann alles, was nachgekauft werden muss.
+            int streifen = artikel.istVermisst() ? R.color.status_vermisst
+                    : artikel.istNachzukaufen() && artikel.gesamtStueck() > 0
+                    ? R.color.status_nachkaufen : artikel.status.farbeRes;
             binding.viewStreifen.setBackgroundColor(ContextCompat.getColor(context, streifen));
 
             binding.checkAuswahl.setVisibility(auswahlModus ? View.VISIBLE : View.GONE);

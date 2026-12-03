@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.List;
@@ -134,5 +135,75 @@ public class ArtikelLogikTest {
                 "Elektronik", "Werkstatt").size());
         assertEquals(1, BestandViewModel.filtern(alle, "bohrer", null,
                 BestandViewModel.ALLE, BestandViewModel.ALLE).size());
+    }
+
+    @Test
+    public void unterDemMindestbestandMussNachgekauftWerden() {
+        Artikel wago = artikel("WAGO 221-413", ArtikelStatus.VORHANDEN);
+        wago.menge = 3;
+        assertFalse("ohne Mindestbestand egal", wago.istNachzukaufen());
+
+        wago.mindestbestand = 10;
+        assertTrue(wago.istNachzukaufen());
+        assertEquals(7, wago.fehlendeStueck());
+
+        wago.menge = 10;
+        assertFalse("genau erreicht reicht", wago.istNachzukaufen());
+
+        // Gezaehlt wird in Stueck, auch bei Packungen: 1 volle 4er + 3 offen = 7.
+        Artikel shelly = artikel("Shelly 1 Gen4", ArtikelStatus.VORHANDEN);
+        shelly.istVerpackung = true;
+        shelly.packungsGroesse = 4;
+        shelly.menge = 1;
+        shelly.angebrochen = "3";
+        shelly.mindestbestand = 8;
+        assertTrue(shelly.istNachzukaufen());
+        assertEquals(1, shelly.fehlendeStueck());
+
+        // Verliehenes kommt zurueck, Behaelter kauft man nicht nach.
+        Artikel schrauber = artikel("Akkuschrauber", ArtikelStatus.VERLIEHEN);
+        schrauber.menge = 0;
+        schrauber.mindestbestand = 1;
+        assertFalse(schrauber.istNachzukaufen());
+        Artikel box = artikel("Box", ArtikelStatus.VORHANDEN);
+        box.istBehaelter = true;
+        box.menge = 0;
+        box.mindestbestand = 1;
+        assertFalse(box.istNachzukaufen());
+
+        List<Artikel> alle = Arrays.asList(wago, shelly, schrauber, box);
+        assertEquals(1, BestandViewModel.filtern(alle, "", null,
+                BestandViewModel.ALLE, BestandViewModel.ALLE, true).size());
+    }
+
+    @Test
+    public void sortierungNachNameOrtUndMenge() {
+        Artikel a = artikel("ärmel", ArtikelStatus.VORHANDEN);
+        a.standort = "Keller";
+        a.menge = 5;
+        a.geaendertAm = 3;
+        Artikel b = artikel("Bohrer", ArtikelStatus.VORHANDEN);
+        b.standort = "Garage";
+        b.menge = 1;
+        b.geaendertAm = 1;
+        Artikel c = artikel("Zange", ArtikelStatus.VORHANDEN);
+        c.standort = null;
+        c.menge = 0;
+        c.geaendertAm = 2;
+        List<Artikel> liste = new ArrayList<>(Arrays.asList(c, b, a));
+
+        // Umlaute stehen bei ihrem Grundbuchstaben, gross und klein egal.
+        BestandViewModel.sortieren(liste, BestandViewModel.Sortierung.NAME);
+        assertEquals(Arrays.asList(a, b, c), liste);
+
+        // Ohne Standort ans Ende.
+        BestandViewModel.sortieren(liste, BestandViewModel.Sortierung.STANDORT);
+        assertEquals(Arrays.asList(b, a, c), liste);
+
+        BestandViewModel.sortieren(liste, BestandViewModel.Sortierung.MENGE);
+        assertEquals(Arrays.asList(c, b, a), liste);
+
+        BestandViewModel.sortieren(liste, BestandViewModel.Sortierung.GEAENDERT);
+        assertEquals(Arrays.asList(a, c, b), liste);
     }
 }

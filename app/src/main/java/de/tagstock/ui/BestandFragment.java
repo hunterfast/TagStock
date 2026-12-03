@@ -52,6 +52,20 @@ public class BestandFragment extends Fragment implements ArtikelAdapter.Listener
     private boolean ueberfaelligVerborgen;
     private boolean ueberfaelligOffen;
     private boolean vermisstOffen;
+    private boolean nachkaufenOffen;
+
+    /**
+     * Die Suche wartet, bis eine kurze Tipppause entsteht - sonst liefe der
+     * ganze Bestand bei jedem einzelnen Buchstaben durch den Filter.
+     */
+    private final android.os.Handler suchPause = new android.os.Handler(
+            android.os.Looper.getMainLooper());
+    private String suchText = "";
+    private final Runnable sucheAnwenden = () -> {
+        if (viewModel != null) {
+            viewModel.setSuche(suchText);
+        }
+    };
 
     private final ActivityResultLauncher<Intent> scanLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), ergebnis -> {
@@ -97,7 +111,9 @@ public class BestandFragment extends Fragment implements ArtikelAdapter.Listener
 
             @Override
             public void afterTextChanged(Editable s) {
-                viewModel.setSuche(s == null ? "" : s.toString());
+                suchText = s == null ? "" : s.toString();
+                suchPause.removeCallbacks(sucheAnwenden);
+                suchPause.postDelayed(sucheAnwenden, 200L);
             }
         });
 
@@ -121,6 +137,15 @@ public class BestandFragment extends Fragment implements ArtikelAdapter.Listener
             vermisstOffen = !vermisstOffen;
             bannerZeichnen(aktuelleListe);
         });
+        binding.headerNachkaufen.setOnClickListener(v -> {
+            nachkaufenOffen = !nachkaufenOffen;
+            bannerZeichnen(aktuelleListe);
+        });
+        binding.buttonNachkaufenTeilen.setOnClickListener(v -> einkaufslisteTeilen());
+
+        binding.buttonSortieren.setOnClickListener(v -> sortierungWaehlen());
+        binding.buttonOrte.setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), OrteActivity.class)));
 
         binding.buttonAuswahl.setOnClickListener(v -> auswahlUmschalten());
         binding.buttonAuswahlAbbrechen.setOnClickListener(v -> auswahlBeenden());
@@ -143,9 +168,7 @@ public class BestandFragment extends Fragment implements ArtikelAdapter.Listener
                     ? R.string.bestand_kein_treffer_titel : R.string.bestand_leer_titel);
             binding.textLeerText.setText(viewModel.hatBestand()
                     ? R.string.bestand_kein_treffer_text : R.string.bestand_leer_text);
-            binding.textAnzahl.setText(getResources().getQuantityString(
-                    R.plurals.bestand_anzahl, artikel == null ? 0 : artikel.size(),
-                    artikel == null ? 0 : artikel.size()));
+            anzahlZeichnen(artikel == null ? 0 : artikel.size());
         });
 
         viewModel.getAlle().observe(getViewLifecycleOwner(), artikel -> {
@@ -196,6 +219,43 @@ public class BestandFragment extends Fragment implements ArtikelAdapter.Listener
         });
     }
 
+    // -------------------------------------------------------------- Sortierung
+
+    private void sortierungWaehlen() {
+        BestandViewModel.Sortierung[] werte = BestandViewModel.Sortierung.values();
+        String[] namen = {
+                getString(R.string.sortierung_name), getString(R.string.sortierung_standort),
+                getString(R.string.sortierung_menge), getString(R.string.sortierung_geaendert)};
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.sortierung_titel)
+                .setSingleChoiceItems(namen, viewModel.getSortierung().ordinal(),
+                        (dialog, welcher) -> {
+                            viewModel.setSortierung(werte[welcher]);
+                            dialog.dismiss();
+                        })
+                .show();
+    }
+
+    private void anzahlZeichnen(int anzahl) {
+        int kurz;
+        switch (viewModel.getSortierung()) {
+            case STANDORT:
+                kurz = R.string.sortierung_kurz_standort;
+                break;
+            case MENGE:
+                kurz = R.string.sortierung_kurz_menge;
+                break;
+            case GEAENDERT:
+                kurz = R.string.sortierung_kurz_geaendert;
+                break;
+            default:
+                kurz = R.string.sortierung_kurz_name;
+        }
+        binding.textAnzahl.setText(getString(R.string.bestand_anzahl_sortiert,
+                getResources().getQuantityString(R.plurals.bestand_anzahl, anzahl, anzahl),
+                getString(kurz)));
+    }
+
     // ------------------------------------------------------------------ Filter
 
     private void statusFilter(@Nullable ArtikelStatus status) {
@@ -228,6 +288,12 @@ public class BestandFragment extends Fragment implements ArtikelAdapter.Listener
 
     private void filterChipsZeichnen() {
         binding.chipGroupFilter.removeAllViews();
+        if (viewModel.isNurNachkaufen()) {
+            chip(getString(R.string.nachkaufen_filter), () -> {
+                viewModel.setNurNachkaufen(false);
+                filterChipsZeichnen();
+            });
+        }
         if (viewModel.getStatus() != null) {
             chip(Formatter.statusLabel(requireContext(), viewModel.getStatus()), () -> {
                 viewModel.setStatus(null);
@@ -294,12 +360,40 @@ public class BestandFragment extends Fragment implements ArtikelAdapter.Listener
     private void bannerZeichnen(List<Artikel> artikel) {
         List<Artikel> ueberfaellig = new ArrayList<>();
         List<Artikel> vermisst = new ArrayList<>();
+        List<Artikel> nachkaufen = new ArrayList<>();
         for (Artikel eintrag : artikel) {
             if (eintrag.istUeberfaellig()) {
                 ueberfaellig.add(eintrag);
             }
             if (eintrag.istVermisst()) {
                 vermisst.add(eintrag);
+            }
+            if (eintrag.istNachzukaufen()) {
+                nachkaufen.add(eintrag);
+            }
+        }
+
+        binding.cardNachkaufen.setVisibility(nachkaufen.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!nachkaufen.isEmpty()) {
+            binding.textNachkaufenTitel.setText(getResources().getQuantityString(
+                    R.plurals.banner_nachkaufen, nachkaufen.size(), nachkaufen.size()));
+            binding.containerNachkaufen.setVisibility(nachkaufenOffen ? View.VISIBLE : View.GONE);
+            binding.containerNachkaufen.removeAllViews();
+            if (nachkaufenOffen) {
+                for (Artikel eintrag : nachkaufen) {
+                    binding.containerNachkaufen.addView(bannerZeile(eintrag,
+                            getString(R.string.nachkaufen_zeile, eintrag.gesamtStueck(),
+                                    eintrag.mindestbestand),
+                            getString(R.string.nachkaufen_fehlen, eintrag.fehlendeStueck())));
+                }
+                TextView inListe = (TextView) LayoutInflater.from(requireContext()).inflate(
+                        R.layout.item_banner_knopf, binding.containerNachkaufen, false);
+                inListe.setText(R.string.nachkaufen_in_liste);
+                inListe.setOnClickListener(v -> {
+                    viewModel.setNurNachkaufen(true);
+                    filterChipsZeichnen();
+                });
+                binding.containerNachkaufen.addView(inListe);
             }
         }
 
@@ -349,6 +443,26 @@ public class BestandFragment extends Fragment implements ArtikelAdapter.Listener
         rechtsText.setText(rechts);
         view.setOnClickListener(v -> oeffnen(artikel));
         return view;
+    }
+
+    /**
+     * Die Einkaufsliste als Text - fuer WhatsApp, Mail oder den Notizzettel.
+     * Was fehlt, steht vorn; wo es liegt, hilft beim Einraeumen danach.
+     */
+    private void einkaufslisteTeilen() {
+        StringBuilder text = new StringBuilder(getString(R.string.nachkaufen_text_kopf));
+        for (Artikel eintrag : aktuelleListe) {
+            if (eintrag.istNachzukaufen()) {
+                text.append('\n').append(getString(R.string.nachkaufen_text_zeile, eintrag.name,
+                        eintrag.fehlendeStueck(), eintrag.gesamtStueck(),
+                        eintrag.mindestbestand));
+            }
+        }
+        Intent teilen = new Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, getString(R.string.nachkaufen_text_kopf))
+                .putExtra(Intent.EXTRA_TEXT, text.toString());
+        startActivity(Intent.createChooser(teilen, getString(R.string.nachkaufen_teilen)));
     }
 
     // ------------------------------------------------------------------ Auswahl
@@ -495,6 +609,7 @@ public class BestandFragment extends Fragment implements ArtikelAdapter.Listener
 
     @Override
     public void onDestroyView() {
+        suchPause.removeCallbacks(sucheAnwenden);
         binding = null;
         super.onDestroyView();
     }

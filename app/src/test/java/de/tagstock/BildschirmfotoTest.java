@@ -3,7 +3,9 @@ package de.tagstock;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -12,7 +14,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ScrollView;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.widget.NestedScrollView;
+import androidx.lifecycle.MutableLiveData;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -27,14 +31,26 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowDialog;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.lang.reflect.Field;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 
+import de.tagstock.data.Abgleich;
+import de.tagstock.data.Abgleichzustand;
 import de.tagstock.data.AppDatabase;
 import de.tagstock.data.Artikel;
 import de.tagstock.data.ArtikelDao;
@@ -43,6 +59,9 @@ import de.tagstock.data.Protokoll;
 import de.tagstock.data.ProtokollDao;
 import de.tagstock.ui.ArtikelDetailActivity;
 import de.tagstock.ui.MainActivity;
+import de.tagstock.ui.OrteActivity;
+import de.tagstock.ui.ScanFragment;
+import de.tagstock.util.Einstellungen;
 
 /**
  * Bildschirmfotos der App mit Beispieldaten - gezeichnet von Robolectric,
@@ -62,6 +81,11 @@ public class BildschirmfotoTest {
     private Context context;
     private final ExecutorService hintergrund = Executors.newSingleThreadExecutor();
     private long shelly;
+    private long wago;
+    @androidx.annotation.Nullable
+    private ServerSocket server;
+    @androidx.annotation.Nullable
+    private ReentrantLock sperre;
 
     @Before
     public void vorbereiten() throws Exception {
@@ -73,11 +97,18 @@ public class BildschirmfotoTest {
     }
 
     @After
-    public void aufraeumen() {
+    public void aufraeumen() throws IOException {
         hintergrund.shutdownNow();
+        if (sperre != null && sperre.isHeldByCurrentThread()) {
+            sperre.unlock();
+        }
+        if (server != null) {
+            server.close();
+        }
         if (context == null) {
             return;
         }
+        Einstellungen.abmelden(context);
         AppDatabase.getInstance(context).close();
         AppDatabase.resetInstance();
     }
@@ -88,12 +119,40 @@ public class BildschirmfotoTest {
                 Robolectric.buildActivity(MainActivity.class).setup();
         foto(haupt.get(), "1-bestand");
 
+        versuche("1b-einkaufsliste", () -> {
+            haupt.get().findViewById(R.id.headerNachkaufen).performClick();
+            foto(haupt.get(), "1b-einkaufsliste");
+            haupt.get().findViewById(R.id.headerNachkaufen).performClick();
+        });
+        versuche("1c-sortieren", () -> {
+            haupt.get().findViewById(R.id.buttonSortieren).performClick();
+            fotoMitDialog(haupt.get(), "1c-sortieren");
+            schliessen();
+        });
+
         versuche("4-scannen", () -> {
             BottomNavigationView leiste = haupt.get().findViewById(R.id.bottomNavigation);
             leiste.setSelectedItemId(R.id.tab_scan);
             foto(haupt.get(), "4-scannen");
         });
+        versuche("4b-entnehmen", () -> {
+            ScanFragment scan = (ScanFragment) haupt.get().getSupportFragmentManager()
+                    .findFragmentByTag("scan");
+            if (scan != null) {
+                scan.entnehmenStarten();
+            }
+            foto(haupt.get(), "4b-entnehmen");
+        });
         haupt.pause().stop().destroy();
+
+        versuche("5-orte", () -> {
+            ActivityController<OrteActivity> orte =
+                    Robolectric.buildActivity(OrteActivity.class).setup();
+            warten();
+            shadowOf(orte.get()).clickMenuItem(R.id.action_aufklappen);
+            foto(orte.get(), "5-orte");
+            orte.pause().stop().destroy();
+        });
 
         ActivityController<ArtikelDetailActivity> detail = Robolectric.buildActivity(
                 ArtikelDetailActivity.class, ArtikelDetailActivity.intent(context, shelly)).setup();
@@ -106,6 +165,99 @@ public class BildschirmfotoTest {
             ganz(detail.get(), "3-bearbeiten-ganz");
         });
         detail.pause().stop().destroy();
+
+        versuche("2b-entnehmen", () -> {
+            ActivityController<ArtikelDetailActivity> klemmen = Robolectric.buildActivity(
+                    ArtikelDetailActivity.class, ArtikelDetailActivity.intent(context, wago))
+                    .setup();
+            warten();
+            klemmen.get().findViewById(R.id.buttonEntnehmen).performClick();
+            fotoMitDialog(klemmen.get(), "2b-entnehmen");
+            Dialog frage = ShadowDialog.getLatestDialog();
+            if (frage instanceof AlertDialog) {
+                ((AlertDialog) frage).getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+            }
+            foto(klemmen.get(), "2c-rueckgaengig");
+            klemmen.pause().stop().destroy();
+        });
+
+        versuche("6-team", this::imTeam);
+    }
+
+    /**
+     * Mit Server und Team: die Wolke oben und der Reiter "Anfragen" mit Zahl.
+     * Ein kleiner Server im Test beantwortet die Anfragen; der Abgleich selbst
+     * bleibt still, damit die Beispieldaten bleiben, wie sie sind.
+     */
+    @SuppressWarnings("unchecked")
+    private void imTeam() throws Exception {
+        server = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
+        ServerSocket annahme = server;
+        Thread faden = new Thread(() -> {
+            while (!annahme.isClosed()) {
+                try (Socket verbindung = annahme.accept()) {
+                    anfragenBeantworten(verbindung);
+                } catch (IOException fertig) {
+                    // Test vorbei.
+                }
+            }
+        });
+        faden.setDaemon(true);
+        faden.start();
+        Einstellungen.setzeServer(context, "http://127.0.0.1:" + server.getLocalPort(), "demo");
+        Einstellungen.setzeTeam(context, "team1", "Werkstatt", "admin");
+
+        sperre = (ReentrantLock) statisch(Abgleich.class, "SPERRE");
+        sperre.lock();
+        ((MutableLiveData<Abgleichzustand>) statisch(Abgleich.class, "ZUSTAND")).setValue(
+                new Abgleichzustand(false, System.currentTimeMillis() - 2 * 60_000L, null,
+                        false));
+
+        ActivityController<MainActivity> haupt =
+                Robolectric.buildActivity(MainActivity.class).setup();
+        for (int i = 0; i < 3; i++) {
+            warten();
+        }
+        foto(haupt.get(), "6-team");
+        versuche("6b-abgleich", () -> {
+            shadowOf(haupt.get()).clickMenuItem(R.id.action_abgleich);
+            fotoMitDialog(haupt.get(), "6b-abgleich");
+            schliessen();
+        });
+        haupt.pause().stop().destroy();
+    }
+
+    private void anfragenBeantworten(Socket verbindung) throws IOException {
+        InputStream ein = verbindung.getInputStream();
+        // Kopf lesen bis zur Leerzeile - ein GET hat keinen Inhalt.
+        StringBuilder zeile = new StringBuilder();
+        int zeichen;
+        while ((zeichen = ein.read()) != -1) {
+            if (zeichen == '\n') {
+                if (zeile.length() == 0) {
+                    break;
+                }
+                zeile.setLength(0);
+            } else if (zeichen != '\r') {
+                zeile.append((char) zeichen);
+            }
+        }
+        byte[] daten = ("[{\"id\":\"a1\",\"status\":\"offen\"},"
+                + "{\"id\":\"a2\",\"status\":\"offen\"},"
+                + "{\"id\":\"a3\",\"status\":\"erledigt\"}]")
+                .getBytes(StandardCharsets.UTF_8);
+        OutputStream aus = verbindung.getOutputStream();
+        aus.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\n"
+                + "Content-Length: " + daten.length + "\r\nConnection: close\r\n\r\n")
+                .getBytes(StandardCharsets.US_ASCII));
+        aus.write(daten);
+        aus.flush();
+    }
+
+    private static Object statisch(Class<?> klasse, String name) throws Exception {
+        Field feld = klasse.getDeclaredField(name);
+        feld.setAccessible(true);
+        return feld.get(null);
     }
 
     // ------------------------------------------------------------ Beispiele
@@ -132,12 +284,14 @@ public class BildschirmfotoTest {
         s.behaelterKennung = "BOX-03";
         s.zuletztGescannt = jetzt - 2 * TAG;
         s.geaendertAm = jetzt - 60_000;
+        s.mindestbestand = 30;
         long id = artikel.insert(s);
 
         Artikel wago = neu("WAGO 221-413", "Elektronik", "Werkstatt", "Regal A");
         wago.menge = 3;
+        wago.mindestbestand = 10;
         wago.behaelterKennung = "BOX-03";
-        artikel.insert(wago);
+        this.wago = artikel.insert(wago);
 
         Artikel kabel = neu("Patchkabel 2 m", "Elektronik", "Werkstatt", "Regal B");
         kabel.menge = 12;
@@ -146,6 +300,7 @@ public class BildschirmfotoTest {
         Artikel binder = neu("Kabelbinder 200 mm", "Verbrauchsmaterial", "Keller", null);
         binder.menge = 0;
         binder.status = ArtikelStatus.NICHT_VORHANDEN;
+        binder.mindestbestand = 100;
         artikel.insert(binder);
 
         Artikel schrauber = neu("Akkuschrauber Bosch", "Werkzeug", "Werkstatt", "Schrank");
@@ -219,6 +374,49 @@ public class BildschirmfotoTest {
         warten();
         View wurzel = activity.getWindow().getDecorView();
         speichern(wurzel, wurzel.getWidth(), wurzel.getHeight(), name);
+    }
+
+    /** Der Bildschirm abgedunkelt und darueber der offene Dialog - wie auf dem Handy. */
+    private void fotoMitDialog(Activity activity, String name) throws Exception {
+        warten();
+        View unten = activity.getWindow().getDecorView();
+        int breite = unten.getWidth();
+        int hoehe = unten.getHeight();
+        Bitmap bild = Bitmap.createBitmap(breite, hoehe, Bitmap.Config.ARGB_8888);
+        Canvas leinwand = new Canvas(bild);
+        leinwand.drawColor(Color.WHITE);
+        unten.draw(leinwand);
+        leinwand.drawColor(0x99000000);
+        Dialog dialog = ShadowDialog.getLatestDialog();
+        if (dialog != null && dialog.isShowing() && dialog.getWindow() != null) {
+            View oben = dialog.getWindow().getDecorView();
+            int rand = Math.round(24 * activity.getResources().getDisplayMetrics().density);
+            int dialogBreite = oben.getWidth() > 0 && oben.getWidth() < breite
+                    ? oben.getWidth() : breite - 2 * rand;
+            if (oben.getWidth() != dialogBreite || oben.getHeight() == 0) {
+                oben.measure(View.MeasureSpec.makeMeasureSpec(dialogBreite,
+                                View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(hoehe - 2 * rand,
+                                View.MeasureSpec.AT_MOST));
+                oben.layout(0, 0, oben.getMeasuredWidth(), oben.getMeasuredHeight());
+            }
+            leinwand.save();
+            leinwand.translate((breite - oben.getWidth()) / 2f,
+                    (hoehe - oben.getHeight()) / 2f);
+            oben.draw(leinwand);
+            leinwand.restore();
+        }
+        try (FileOutputStream aus = new FileOutputStream(new File(ZIEL, name + ".png"))) {
+            bild.compress(Bitmap.CompressFormat.PNG, 100, aus);
+        }
+    }
+
+    private void schliessen() throws InterruptedException {
+        Dialog dialog = ShadowDialog.getLatestDialog();
+        if (dialog != null && dialog.isShowing()) {
+            dialog.dismiss();
+        }
+        warten();
     }
 
     /** Die ganze Seite, auch was erst beim Blaettern kommt. */

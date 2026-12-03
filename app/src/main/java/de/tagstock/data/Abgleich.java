@@ -6,6 +6,8 @@ import android.os.Looper;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -67,6 +69,30 @@ public final class Abgleich {
      */
     private static final ExecutorService ARBEITER = Executors.newSingleThreadExecutor();
     private static final Handler HAUPTTHREAD = new Handler(Looper.getMainLooper());
+
+    /** Fuer die Wolke oben in der App: laeuft gerade einer, wie ging der letzte aus? */
+    private static final MutableLiveData<Abgleichzustand> ZUSTAND =
+            new MutableLiveData<>(new Abgleichzustand(false, 0L, null, false));
+
+    public static LiveData<Abgleichzustand> zustand() {
+        return ZUSTAND;
+    }
+
+    private static void zustandMelden(boolean laeuft, @Nullable Ergebnis ergebnis) {
+        Abgleichzustand bisher = ZUSTAND.getValue();
+        long erfolg = bisher == null ? 0L : bisher.letzterErfolg;
+        if (ergebnis == null) {
+            ZUSTAND.postValue(new Abgleichzustand(true, erfolg,
+                    bisher == null ? null : bisher.fehler,
+                    bisher != null && bisher.unerreichbar));
+            return;
+        }
+        if (ergebnis.erfolgreich()) {
+            erfolg = System.currentTimeMillis();
+        }
+        ZUSTAND.postValue(new Abgleichzustand(laeuft, erfolg, ergebnis.fehler,
+                ergebnis.unerreichbar));
+    }
 
     private Abgleich() {
     }
@@ -167,6 +193,7 @@ public final class Abgleich {
             ergebnis.laeuftSchon = true;
             return ergebnis;
         }
+        zustandMelden(true, null);
         String url = Einstellungen.serverUrl(context);
         String token = Einstellungen.token(context);
         String teamId = Einstellungen.teamId(context);
@@ -246,6 +273,7 @@ public final class Abgleich {
             ergebnis.fehler = fehler.getMessage() == null
                     ? "Abgleich fehlgeschlagen" : fehler.getMessage();
         } finally {
+            zustandMelden(false, ergebnis);
             SPERRE.unlock();
         }
         return ergebnis;
@@ -277,6 +305,7 @@ public final class Abgleich {
         o.put("istVerpackung", artikel.istVerpackung);
         o.put("packungsGroesse", artikel.packungsGroesse);
         o.put("angebrochen", artikel.angebrochen);
+        o.put("mindestbestand", artikel.mindestbestand);
         o.put("istBehaelter", artikel.istBehaelter);
         o.put("behaelterArt", artikel.behaelterArt);
         o.put("behaelterKennung", artikel.behaelterKennung);
@@ -507,6 +536,10 @@ public final class Abgleich {
             ziel.istVerpackung = o.optBoolean("istVerpackung");
             ziel.packungsGroesse = o.optInt("packungsGroesse");
             ziel.angebrochen = leer(o.optString("angebrochen", null));
+            if (o.has("mindestbestand")) {
+                // Ein aelterer Server kennt das Feld nicht - dann bleibt der eigene Wert.
+                ziel.mindestbestand = Math.max(0, o.optInt("mindestbestand", 0));
+            }
             ziel.istBehaelter = o.optBoolean("istBehaelter");
             ziel.behaelterArt = leer(o.optString("behaelterArt", null));
             ziel.behaelterKennung = leer(o.optString("behaelterKennung", null));

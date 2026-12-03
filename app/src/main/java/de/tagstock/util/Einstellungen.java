@@ -28,6 +28,7 @@ public final class Einstellungen {
     private static final String SCHLUESSEL_GTIN = "gtinNachschlagen";
     private static final String SCHLUESSEL_LOESCHUNGEN = "loeschungen";
     private static final String SCHLUESSEL_VOLLABGLEICH = "vollabgleich";
+    private static final String SCHLUESSEL_SORTIERUNG = "sortierung";
 
     private Einstellungen() {
     }
@@ -105,6 +106,16 @@ public final class Einstellungen {
 
     public static long letzterSync(Context context) {
         return prefs(context).getLong(SCHLUESSEL_SYNC, 0L);
+    }
+
+    /** Wonach die Bestandsliste geordnet ist - siehe BestandViewModel.Sortierung. */
+    @Nullable
+    public static String sortierung(Context context) {
+        return prefs(context).getString(SCHLUESSEL_SORTIERUNG, null);
+    }
+
+    public static void setzeSortierung(Context context, String sortierung) {
+        prefs(context).edit().putString(SCHLUESSEL_SORTIERUNG, sortierung).apply();
     }
 
     public static void setzeLetztenSync(Context context, long zeitpunkt) {

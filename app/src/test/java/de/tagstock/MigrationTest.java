@@ -86,7 +86,7 @@ public class MigrationTest {
         db = Room.databaseBuilder(context, AppDatabase.class, DB)
                 .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3,
                         AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5,
-                        AppDatabase.MIGRATION_5_6)
+                        AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
                 .allowMainThreadQueries()
                 .build();
         db.artikelDao().alle();
@@ -440,5 +440,62 @@ public class MigrationTest {
         assertNull(kabel.basis);
         assertNotNull(db.protokollDao().eigenerOhneKennung(5, "Entnommen", 1500));
         assertNull(db.protokollDao().nachServerId("gibt-es-nicht"));
+    }
+
+    // ------------------------------------------------------------ Version 6
+
+    /** Aus Version 6 kommt der Mindestbestand dazu - fuer alles Bisherige keiner. */
+    @Test
+    public void ausVersion6KommtDerMindestbestandDazu() {
+        alteDatenbank(6, db -> {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `artikel` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`serverId` TEXT, `teamId` TEXT, `rfidUid` TEXT, "
+                    + "`name` TEXT NOT NULL, `beschreibung` TEXT, `kategorie` TEXT, "
+                    + "`standort` TEXT, `lagerort` TEXT, `fotoPfad` TEXT, `bildUrl` TEXT, "
+                    + "`status` TEXT NOT NULL, `verliehenAn` TEXT, `rueckgabeDatum` INTEGER, "
+                    + "`zuletztGescannt` INTEGER, `scanWarnung` TEXT NOT NULL, "
+                    + "`erstelltAm` INTEGER NOT NULL, `geaendertAm` INTEGER NOT NULL, "
+                    + "`offen` INTEGER NOT NULL, "
+                    + "`istBehaelter` INTEGER NOT NULL DEFAULT 0, `behaelterArt` TEXT, "
+                    + "`behaelterKennung` TEXT, "
+                    + "`menge` INTEGER NOT NULL DEFAULT 1, "
+                    + "`istVerpackung` INTEGER NOT NULL DEFAULT 0, "
+                    + "`packungsGroesse` INTEGER NOT NULL DEFAULT 0, `angebrochen` TEXT, "
+                    + "`basis` TEXT)");
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_artikel_rfidUid`"
+                    + " ON `artikel` (`rfidUid`)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_artikel_serverId`"
+                    + " ON `artikel` (`serverId`)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS `kategorien` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`serverId` TEXT, `teamId` TEXT, `name` TEXT NOT NULL, "
+                    + "`reihenfolge` INTEGER NOT NULL)");
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_kategorien_name`"
+                    + " ON `kategorien` (`name`)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS `protokoll` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`serverId` TEXT, `artikelId` INTEGER NOT NULL, "
+                    + "`artikelName` TEXT NOT NULL, `aktion` TEXT NOT NULL, "
+                    + "`alterWert` TEXT, `neuerWert` TEXT, `nutzer` TEXT, "
+                    + "`zeitpunkt` INTEGER NOT NULL, `offen` INTEGER NOT NULL, "
+                    + "FOREIGN KEY(`artikelId`) REFERENCES `artikel`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_protokoll_artikelId`"
+                    + " ON `protokoll` (`artikelId`)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_protokoll_serverId`"
+                    + " ON `protokoll` (`serverId`)");
+            db.execSQL("INSERT INTO artikel (id, name, status, scanWarnung,"
+                    + " erstelltAm, geaendertAm, offen, menge, basis)"
+                    + " VALUES (6, 'Kabelbinder', 'vorhanden', '1j', 1000, 2000, 0, 40, '{}')");
+        });
+        migrieren();
+
+        Artikel binder = db.artikelDao().nachId(6);
+        assertNotNull(binder);
+        assertEquals(40, binder.menge);
+        assertEquals("{}", binder.basis);
+        assertEquals(0, binder.mindestbestand);
+        assertFalse(binder.istNachzukaufen());
     }
 }

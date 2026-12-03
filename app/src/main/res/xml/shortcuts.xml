@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lange auf das App-Symbol druecken. Die Aktionen wertet MainActivity aus. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_kurz_scannen"
+        android:shortcutId="scannen"
+        android:shortcutLongLabel="@string/kurz_scannen_lang"
+        android:shortcutShortLabel="@string/kurz_scannen">
+        <intent
+            android:action="de.tagstock.action.SCANNEN"
+            android:targetClass="de.tagstock.ui.MainActivity"
+            android:targetPackage="de.tagstock" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_kurz_entnehmen"
+        android:shortcutId="entnehmen"
+        android:shortcutLongLabel="@string/kurz_entnehmen_lang"
+        android:shortcutShortLabel="@string/kurz_entnehmen">
+        <intent
+            android:action="de.tagstock.action.ENTNEHMEN"
+            android:targetClass="de.tagstock.ui.MainActivity"
+            android:targetPackage="de.tagstock" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_kurz_neu"
+        android:shortcutId="neu"
+        android:shortcutLongLabel="@string/kurz_neu_lang"
+        android:shortcutShortLabel="@string/kurz_neu">
+        <intent
+            android:action="de.tagstock.action.NEU"
+            android:targetClass="de.tagstock.ui.MainActivity"
+            android:targetPackage="de.tagstock" />
+    </shortcut>
+</shortcuts>

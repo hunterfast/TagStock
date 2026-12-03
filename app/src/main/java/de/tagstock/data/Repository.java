@@ -189,6 +189,35 @@ public class Repository {
         }, callback);
     }
 
+    /**
+     * Macht eine Entnahme oder einen Zugang rueckgaengig: Menge, offene
+     * Packungen und Status stehen danach wieder genau wie vorher. Hat
+     * inzwischen jemand anderes etwas geaendert - erkennbar an einer anderen
+     * Stueckzahl als direkt danach -, bleibt alles, wie es ist; sonst wuerde
+     * dessen Aenderung mit zurueckgedreht. Gibt zurueck, ob es geklappt hat.
+     */
+    public void mengeZuruecknehmen(Artikel vorher, int nachherGesamt, String nutzer,
+                                   Callback<Boolean> callback) {
+        starte(() -> {
+            Artikel aktuell = artikelDao.nachId(vorher.id);
+            if (aktuell == null || Packungen.gesamt(aktuell) != nachherGesamt) {
+                return false;
+            }
+            ArtikelStatus statusDanach = aktuell.status;
+            aktuell.menge = vorher.menge;
+            aktuell.angebrochen = vorher.angebrochen;
+            aktuell.status = vorher.status;
+            merken(aktuell);
+            eintragen(aktuell, Protokoll.RUECKGAENGIG, String.valueOf(nachherGesamt),
+                    String.valueOf(Packungen.gesamt(aktuell)), nutzer);
+            if (statusDanach != aktuell.status) {
+                eintragen(aktuell, Protokoll.STATUS, schluessel(statusDanach),
+                        schluessel(aktuell.status), nutzer);
+            }
+            return true;
+        }, callback);
+    }
+
     /** Eine weitere Packung anbrechen, ohne etwas zu entnehmen. */
     public void packungAnbrechen(long artikelId, String nutzer, Callback<Boolean> callback) {
         starte(() -> {
@@ -218,6 +247,11 @@ public class Repository {
         artikel.geaendertAm = System.currentTimeMillis();
         artikel.offen = true;
         artikelDao.update(artikel);
+    }
+
+    /** Fuer die Wolke oben: wie viele Aenderungen noch zum Server muessen. */
+    public LiveData<Integer> beobachteOffene() {
+        return artikelDao.beobachteOffene();
     }
 
     /** Wie viele Artikel warten noch auf die Uebertragung zum Server? */

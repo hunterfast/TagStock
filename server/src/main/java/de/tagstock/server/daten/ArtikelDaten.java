@@ -39,6 +39,7 @@ public class ArtikelDaten {
         artikel.istVerpackung = zeile.getInt("ist_verpackung") == 1;
         artikel.packungsGroesse = zeile.getInt("packungs_groesse");
         artikel.angebrochen = zeile.getString("angebrochen");
+        artikel.mindestbestand = zeile.getInt("mindestbestand");
         artikel.istBehaelter = zeile.getInt("ist_behaelter") == 1;
         artikel.behaelterArt = zeile.getString("behaelter_art");
         artikel.behaelterKennung = zeile.getString("behaelter_kennung");
@@ -83,15 +84,16 @@ public class ArtikelDaten {
         jdbc.update("INSERT INTO artikel (id, team_id, rfid_uid, name, beschreibung, kategorie,"
                         + " standort, lagerort, bild_url, status, verliehen_an, rueckgabe_datum,"
                         + " zuletzt_gescannt, scan_warnung, menge, ist_verpackung,"
-                        + " packungs_groesse, angebrochen, ist_behaelter, behaelter_art,"
-                        + " behaelter_kennung, erstellt_am, geaendert_am, geloescht)"
-                        + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)",
+                        + " packungs_groesse, angebrochen, mindestbestand, ist_behaelter,"
+                        + " behaelter_art, behaelter_kennung, erstellt_am, geaendert_am, geloescht)"
+                        + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)",
                 artikel.id, artikel.teamId, leer(artikel.rfidUid), artikel.name,
                 artikel.beschreibung, artikel.kategorie, artikel.standort, artikel.lagerort,
                 artikel.bildUrl, artikel.status, artikel.verliehenAn, artikel.rueckgabeDatum,
                 artikel.zuletztGescannt, artikel.scanWarnung, artikel.menge,
                 artikel.istVerpackung ? 1 : 0, artikel.packungsGroesse,
-                leer(artikel.angebrochen), artikel.istBehaelter ? 1 : 0,
+                leer(artikel.angebrochen), mindestbestand(artikel),
+                artikel.istBehaelter ? 1 : 0,
                 leer(artikel.behaelterArt), leer(artikel.behaelterKennung), artikel.erstelltAm,
                 artikel.geaendertAm);
         return artikel;
@@ -103,7 +105,8 @@ public class ArtikelDaten {
                         + " standort = ?, lagerort = ?, bild_url = ?, status = ?, verliehen_an = ?,"
                         + " rueckgabe_datum = ?, zuletzt_gescannt = ?, scan_warnung = ?,"
                         + " menge = ?, ist_verpackung = ?, packungs_groesse = ?,"
-                        + " angebrochen = ?, ist_behaelter = ?, behaelter_art = ?,"
+                        + " angebrochen = ?, mindestbestand = ?, ist_behaelter = ?,"
+                        + " behaelter_art = ?,"
                         + " behaelter_kennung = ?, geaendert_am = ?, geloescht = ?"
                         + " WHERE team_id = ? AND id = ?",
                 leer(artikel.rfidUid), artikel.name, artikel.beschreibung, artikel.kategorie,
@@ -111,10 +114,15 @@ public class ArtikelDaten {
                 artikel.verliehenAn, artikel.rueckgabeDatum, artikel.zuletztGescannt,
                 artikel.scanWarnung, artikel.menge, artikel.istVerpackung ? 1 : 0,
                 artikel.packungsGroesse, leer(artikel.angebrochen),
+                mindestbestand(artikel),
                 artikel.istBehaelter ? 1 : 0, leer(artikel.behaelterArt),
                 leer(artikel.behaelterKennung), artikel.geaendertAm, artikel.geloescht ? 1 : 0,
                 artikel.teamId, artikel.id);
         return artikel;
+    }
+
+    private static int mindestbestand(Artikel artikel) {
+        return artikel.mindestbestand == null ? 0 : Math.max(0, artikel.mindestbestand);
     }
 
     /** Loeschen setzt nur ein Merkmal, damit andere Geraete es mitbekommen. */

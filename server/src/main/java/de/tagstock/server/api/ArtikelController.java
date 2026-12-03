@@ -101,6 +101,10 @@ public class ArtikelController {
             eingabe.status = Packungen.statusFuer(eingabe.status, Packungen.gesamt(eingabe));
         }
 
+        if (eingabe.mindestbestand == null) {
+            // Wer das Feld nicht kennt, aendert es auch nicht.
+            eingabe.mindestbestand = vorher.mindestbestand;
+        }
         eingabe.id = artikelId;
         eingabe.teamId = teamId;
         eingabe.erstelltAm = vorher.erstelltAm;

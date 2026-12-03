@@ -159,6 +159,42 @@ class MengeTest {
         assertTrue(glatt.get("angebrochen").isNull());
     }
 
+    @Test
+    void mindestbestandBleibtWennEineAelterFassungIhnNichtKennt() throws Exception {
+        String token = konto("mindest@test.de");
+        String team = team(token, "Keller");
+        JsonNode wago = anlegen(token, team,
+                "{\"name\":\"WAGO 221-413\",\"menge\":3,\"mindestbestand\":10}");
+        String id = wago.get("id").asText();
+        assertEquals(10, wago.get("mindestbestand").asInt());
+
+        // Eine Oberflaeche oder App, die das Feld nicht kennt, aendert es nicht.
+        JsonNode nach = aendern(token, team, id, "{\"name\":\"WAGO 221-413\",\"menge\":4}");
+        assertEquals(10, nach.get("mindestbestand").asInt());
+
+        // Ebenso beim Abgleich einer aelteren App ohne Ausgangsstand.
+        nach = senden(mitToken(post("/api/v1/teams/" + team + "/sync"), token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"artikel\":[{\"id\":\"" + id + "\",\"lokaleId\":1,"
+                        + "\"name\":\"WAGO 221-413\",\"menge\":2,"
+                        + "\"geaendertAm\":" + (System.currentTimeMillis() + 60_000) + "}],"
+                        + "\"protokoll\":[]}"), 200);
+        JsonNode artikel = null;
+        for (JsonNode a : senden(mitToken(get("/api/v1/teams/" + team + "/artikel"), token), 200)) {
+            if (id.equals(a.get("id").asText())) {
+                artikel = a;
+            }
+        }
+        assertTrue(artikel != null, "Liste ohne den Artikel");
+        assertEquals(2, artikel.get("menge").asInt());
+        assertEquals(10, artikel.get("mindestbestand").asInt(), "Sync: " + nach);
+
+        // Wer ihn kennt, kann ihn auch abschalten.
+        nach = aendern(token, team, id,
+                "{\"name\":\"WAGO 221-413\",\"menge\":2,\"mindestbestand\":0}");
+        assertEquals(0, nach.get("mindestbestand").asInt());
+    }
+
     // ----------------------------------------------------------- Hilfsmittel
 
     private JsonNode menge(String token, String team, String id, String was, int anzahl)

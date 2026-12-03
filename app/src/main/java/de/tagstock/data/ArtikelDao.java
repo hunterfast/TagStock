@@ -58,6 +58,9 @@ public interface ArtikelDao {
     @Query("SELECT COUNT(*) FROM artikel WHERE offen = 1")
     int anzahlOffene();
 
+    @Query("SELECT COUNT(*) FROM artikel WHERE offen = 1")
+    LiveData<Integer> beobachteOffene();
+
     /** Artikel mit einer Aufnahme, die noch auf den Server gehoert. */
     @Query("SELECT * FROM artikel WHERE fotoPfad IS NOT NULL AND fotoPfad != ''"
             + " AND (bildUrl IS NULL OR bildUrl = '') AND serverId IS NOT NULL")

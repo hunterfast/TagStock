@@ -16,6 +16,10 @@
     <color name="vermisst_hintergrund">#2E1B44</color>
     <color name="vermisst_rand">#5B3A87</color>
     <color name="vermisst_text">#D8B4FE</color>
+    <color name="nachkaufen_hintergrund">#3B2412</color>
+    <color name="nachkaufen_rand">#7C3A12</color>
+    <color name="nachkaufen_text">#FDBA74</color>
+    <color name="status_nachkaufen">#FB923C</color>
 
     <color name="karte_rand">#33394A</color>
 </resources>

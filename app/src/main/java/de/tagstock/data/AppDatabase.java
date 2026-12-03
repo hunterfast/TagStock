@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 
 @Database(
         entities = {Artikel.class, Kategorie.class, Protokoll.class},
-        version = 6,
+        version = 7,
         exportSchema = true)
 @TypeConverters(Converters.class)
 public abstract class AppDatabase extends RoomDatabase {
@@ -39,7 +39,7 @@ public abstract class AppDatabase extends RoomDatabase {
                     instance = Room.databaseBuilder(
                                     context.getApplicationContext(), AppDatabase.class, DB_NAME)
                             .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
-                                    MIGRATION_4_5, MIGRATION_5_6)
+                                    MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                             .addCallback(new Callback() {
                                 @Override
                                 public void onCreate(@NonNull SupportSQLiteDatabase db) {
@@ -297,6 +297,15 @@ public abstract class AppDatabase extends RoomDatabase {
             db.execSQL("ALTER TABLE `artikel` ADD COLUMN `basis` TEXT");
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_protokoll_serverId`"
                     + " ON `protokoll` (`serverId`)");
+        }
+    };
+
+    /** Version 7: Mindestbestand je Artikel - 0 heisst, es gibt keinen. */
+    public static final Migration MIGRATION_6_7 = new Migration(6, 7) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE `artikel` ADD COLUMN `mindestbestand`"
+                    + " INTEGER NOT NULL DEFAULT 0");
         }
     };
 }

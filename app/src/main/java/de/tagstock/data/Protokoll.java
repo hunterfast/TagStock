@@ -32,6 +32,7 @@ public class Protokoll {
     public static final String ENTNOMMEN = "Entnommen";
     public static final String ZUGANG = "Zugang";
     public static final String ANGEBROCHEN = "Packung angebrochen";
+    public static final String RUECKGAENGIG = "Rückgängig gemacht";
     /** Menge im Formular geaendert - der Server schreibt denselben Text. */
     public static final String MENGE = "Menge geändert";
 

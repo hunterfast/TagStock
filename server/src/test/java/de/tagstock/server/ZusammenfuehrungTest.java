@@ -220,4 +220,32 @@ class ZusammenfuehrungTest {
         assertNull(Zusammenfuehrung.zusammenfuehren(basis, kabel(1), kabel(1))
                 .zuletztGescannt);
     }
+
+    @Test
+    void mindestbestandWieJedesAndereFeld() {
+        Artikel basis = kabel(10);
+        basis.mindestbestand = 5;
+        Artikel server = kabel(9);
+        server.mindestbestand = 5;
+        Artikel geraet = kabel(10);
+        geraet.mindestbestand = 20;
+
+        Artikel ergebnis = Zusammenfuehrung.zusammenfuehren(basis, geraet, server);
+        assertEquals(20, ergebnis.mindestbestand);
+        assertEquals(9, ergebnis.menge);
+    }
+
+    @Test
+    void aeltereAppOhneMindestbestandLaesstIhnStehen() {
+        Artikel basis = kabel(10);
+        basis.mindestbestand = 5;
+        Artikel server = kabel(10);
+        server.mindestbestand = 5;
+        Artikel geraet = kabel(8);      // kennt das Feld nicht: null
+        geraet.geaendertAm = 9000;
+
+        Artikel ergebnis = Zusammenfuehrung.zusammenfuehren(basis, geraet, server);
+        assertEquals(5, ergebnis.mindestbestand);
+        assertEquals(8, ergebnis.menge);
+    }
 }

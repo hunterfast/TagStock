@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+    <!-- Ob alles beim Server ist - nur mit Server sichtbar -->
+    <item
+        android:id="@+id/action_abgleich"
+        android:icon="@drawable/ic_wolke_ok"
+        android:title="@string/abgleich_titel"
+        android:visible="false"
+        app:showAsAction="always" />
     <item
         android:id="@+id/action_einstellungen"
         android:icon="@drawable/ic_einstellungen"

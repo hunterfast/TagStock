@@ -75,6 +75,9 @@ CREATE TABLE IF NOT EXISTS artikel (
     ist_verpackung   INTEGER NOT NULL DEFAULT 0,
     packungs_groesse INTEGER NOT NULL DEFAULT 0,
     angebrochen      TEXT,
+    -- Faellt der Bestand (in Stueck) darunter, steht der Artikel auf der
+    -- Einkaufsliste. 0 heisst: egal.
+    mindestbestand   INTEGER NOT NULL DEFAULT 0,
     -- Behaelter: eine Box, Schublade, ein Regal ... - also ein Lager im Lager.
     -- Wer drin liegt, merkt sich die Kennung des Behaelters; die klebt am
     -- Moebel und ist genau das, was beim Einraeumen gescannt wird.

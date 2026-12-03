@@ -36,6 +36,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/scan_modus_schnell" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/buttonModusEntnehmen"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1.3"
+            android:text="@string/scan_modus_entnehmen" />
     </com.google.android.material.button.MaterialButtonToggleGroup>
 
     <FrameLayout
@@ -118,6 +126,7 @@
         android:visibility="gone">
 
         <LinearLayout
+            android:id="@+id/zeileZaehler"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"

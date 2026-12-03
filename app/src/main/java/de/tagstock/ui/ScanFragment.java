@@ -24,6 +24,7 @@ import java.util.Set;
 
 import de.tagstock.R;
 import de.tagstock.data.Artikel;
+import de.tagstock.data.Packungen;
 import de.tagstock.data.ArtikelStatus;
 import de.tagstock.data.Repository;
 import de.tagstock.databinding.FragmentScanBinding;
@@ -42,7 +43,7 @@ import de.tagstock.util.ScannerSteuerung;
 public class ScanFragment extends Fragment
         implements ScannerSteuerung.Listener, MainActivity.NfcEmpfaenger {
 
-    private enum Modus { EINZEL, LISTE, SCHNELL }
+    private enum Modus { EINZEL, LISTE, SCHNELL, ENTNEHMEN }
 
     /** Ein Eintrag im Scan-Protokoll. */
     private static class Eintrag {
@@ -50,18 +51,28 @@ public class ScanFragment extends Fragment
         String name;
         long artikelId;
         Art art;
+        /** Beim Entnehmen: wie viele. */
+        int anzahl;
 
         Eintrag(String code) {
             this.code = code;
         }
     }
 
-    private enum Art { GEBUCHT, BEREITS, UNBEKANNT, OFFEN }
+    private enum Art { GEBUCHT, BEREITS, UNBEKANNT, OFFEN, ENTNOMMEN, ZURUECK, LEER }
 
     private FragmentScanBinding binding;
     private Repository repository;
     private ScannerSteuerung scanner;
     private Modus modus = Modus.EINZEL;
+
+    /** Von aussen gewuenscht, bevor die Ansicht stand - etwa ueber das App-Symbol. */
+    private boolean entnehmenVorgegeben;
+    /** Beim Entnehmen: Solange der Dialog offen ist, zaehlt kein weiterer Scan. */
+    private boolean fragtGerade;
+    /** Die Kamera sieht den Code noch eine Weile - derselbe gilt erst nach einer Pause wieder. */
+    private String letzterCode = "";
+    private long letzteZeit;
 
     private final List<Eintrag> eintraege = new ArrayList<>();
     private final Set<String> bekannteCodes = new LinkedHashSet<>();
@@ -97,6 +108,7 @@ public class ScanFragment extends Fragment
         binding.buttonModusEinzel.setOnClickListener(v -> modusSetzen(Modus.EINZEL));
         binding.buttonModusListe.setOnClickListener(v -> modusSetzen(Modus.LISTE));
         binding.buttonModusSchnell.setOnClickListener(v -> modusSetzen(Modus.SCHNELL));
+        binding.buttonModusEntnehmen.setOnClickListener(v -> modusSetzen(Modus.ENTNEHMEN));
         binding.buttonBlitz.setOnClickListener(v -> scanner.blitzUmschalten());
         binding.buttonManuell.setOnClickListener(v -> Dialogs.textInput(requireContext(),
                 getString(R.string.scan_manuell_titel), getString(R.string.artikel_kennung), null,
@@ -109,7 +121,8 @@ public class ScanFragment extends Fragment
             zusammenfassung();
         });
 
-        modusSetzen(Modus.EINZEL);
+        modusSetzen(entnehmenVorgegeben ? Modus.ENTNEHMEN : Modus.EINZEL);
+        entnehmenVorgegeben = false;
 
         if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED) {
@@ -156,15 +169,27 @@ public class ScanFragment extends Fragment
 
     // ------------------------------------------------------------------ Modus
 
+    /** Gleich im Modus "Entnehmen" - fuer den Schnellzugriff am App-Symbol. */
+    public void entnehmenStarten() {
+        if (binding == null) {
+            entnehmenVorgegeben = true;
+            return;
+        }
+        modusSetzen(Modus.ENTNEHMEN);
+    }
+
     private void modusSetzen(Modus neu) {
         modus = neu;
         binding.buttonModusEinzel.setChecked(neu == Modus.EINZEL);
         binding.buttonModusListe.setChecked(neu == Modus.LISTE);
         binding.buttonModusSchnell.setChecked(neu == Modus.SCHNELL);
+        binding.buttonModusEntnehmen.setChecked(neu == Modus.ENTNEHMEN);
 
         boolean mitListe = neu != Modus.EINZEL;
         binding.bereichListe.setVisibility(mitListe ? View.VISIBLE : View.GONE);
         binding.buttonBuchen.setVisibility(neu == Modus.LISTE ? View.VISIBLE : View.GONE);
+        // Gebucht, bereits da, unbekannt - beim Entnehmen zaehlt das nicht.
+        binding.zeileZaehler.setVisibility(neu == Modus.ENTNEHMEN ? View.GONE : View.VISIBLE);
         binding.textHinweis.setText(hinweis(neu));
         scanner.entprellungZuruecksetzen();
     }
@@ -175,6 +200,8 @@ public class ScanFragment extends Fragment
                 return R.string.scan_hinweis_liste;
             case SCHNELL:
                 return R.string.scan_hinweis_schnell;
+            case ENTNEHMEN:
+                return R.string.scan_hinweis_entnehmen;
             default:
                 return R.string.scan_hinweis_einzel;
         }
@@ -218,6 +245,11 @@ public class ScanFragment extends Fragment
             return;
         }
 
+        if (modus == Modus.ENTNEHMEN) {
+            entnehmenNachScan(ergebnis);
+            return;
+        }
+
         String code = ergebnis.code.trim();
         if (code.isEmpty() || !bekannteCodes.add(code)) {
             return;
@@ -243,6 +275,84 @@ public class ScanFragment extends Fragment
             logAdapter.notifyDataSetChanged();
             zusammenfassung();
         });
+    }
+
+    /**
+     * Scannen, Menge bestaetigen, fertig - und gleich das naechste Teil. Derselbe
+     * Code darf mehrmals kommen (noch ein Shelly), aber erst nach einer kurzen
+     * Pause: Die Kamera sieht ihn nach dem Dialog ja noch.
+     */
+    private void entnehmenNachScan(ScanResult ergebnis) {
+        String code = ergebnis.code.trim();
+        long jetzt = android.os.SystemClock.elapsedRealtime();
+        if (fragtGerade || code.isEmpty()
+                || (code.equals(letzterCode) && jetzt - letzteZeit < 2500L)) {
+            return;
+        }
+        fragtGerade = true;
+        repository.findeNachKennung(ergebnis.werte(), treffer -> {
+            if (binding == null || getActivity() == null) {
+                fragtGerade = false;
+                return;
+            }
+            if (treffer == null || Packungen.gesamt(treffer) == 0) {
+                Eintrag eintrag = new Eintrag(code);
+                if (treffer != null) {
+                    eintrag.name = treffer.name;
+                    eintrag.artikelId = treffer.id;
+                }
+                eintrag.art = treffer == null ? Art.UNBEKANNT : Art.LEER;
+                protokollieren(eintrag);
+                pausieren(code);
+                return;
+            }
+            Mengenwahl.fragen(requireActivity(), treffer, true, anzahl -> {
+                Artikel vorher = treffer.kopie();
+                repository.entnehmen(treffer.id, anzahl, Einstellungen.nutzer(requireContext()),
+                        genommen -> {
+                            pausieren(code);
+                            if (binding == null || genommen == 0) {
+                                return;
+                            }
+                            Eintrag eintrag = new Eintrag(code);
+                            eintrag.name = treffer.name;
+                            eintrag.artikelId = treffer.id;
+                            eintrag.anzahl = genommen;
+                            eintrag.art = Art.ENTNOMMEN;
+                            protokollieren(eintrag);
+                            int rest = Math.max(0, Packungen.gesamt(vorher) - genommen);
+                            Rueckgaengig.anbieten(binding.getRoot(),
+                                    requireActivity().findViewById(R.id.bottomNavigation),
+                                    getString(R.string.entnehmen_erledigt, genommen, rest),
+                                    vorher, rest, () -> {
+                                        eintrag.art = Art.ZURUECK;
+                                        logAdapter.notifyDataSetChanged();
+                                        weiterreichen();
+                                    });
+                            weiterreichen();
+                        });
+            }, () -> pausieren(code));
+        });
+    }
+
+    private void protokollieren(Eintrag eintrag) {
+        eintraege.add(0, eintrag);
+        logAdapter.notifyItemInserted(0);
+        binding.recyclerLog.scrollToPosition(0);
+        zusammenfassung();
+    }
+
+    private void pausieren(String code) {
+        fragtGerade = false;
+        letzterCode = code;
+        letzteZeit = android.os.SystemClock.elapsedRealtime();
+    }
+
+    /** Gleich zum Server - die anderen Handys sollen es sehen. */
+    private void weiterreichen() {
+        if (getContext() != null && Einstellungen.serverAktiv(getContext())) {
+            de.tagstock.data.Abgleich.nebenbei(getContext());
+        }
     }
 
     /** Markiert einen Artikel als vorhanden und vermerkt den Scan. */
@@ -348,13 +458,26 @@ public class ScanFragment extends Fragment
                 } else if (eintrag.art == Art.UNBEKANNT) {
                     farbe = R.color.brand_primary;
                     label = R.string.scan_log_unbekannt;
+                } else if (eintrag.art == Art.ENTNOMMEN) {
+                    farbe = R.color.status_vorhanden;
+                    label = 0;
+                    binding.textLabel.setText(getString(R.string.scan_log_entnommen,
+                            eintrag.anzahl));
+                } else if (eintrag.art == Art.ZURUECK) {
+                    farbe = R.color.status_ausgelagert;
+                    label = R.string.scan_log_zurueck;
+                } else if (eintrag.art == Art.LEER) {
+                    farbe = R.color.status_fehlt;
+                    label = R.string.scan_log_leer;
                 } else {
                     farbe = R.color.status_ausgelagert;
                     label = R.string.scan_log_offen;
                 }
                 binding.viewPunkt.setBackgroundColor(
                         ContextCompat.getColor(requireContext(), farbe));
-                binding.textLabel.setText(label);
+                if (label != 0) {
+                    binding.textLabel.setText(label);
+                }
 
                 binding.buttonAktion.setVisibility(
                         eintrag.art == Art.UNBEKANNT ? View.VISIBLE : View.GONE);

@@ -330,19 +330,27 @@
         }
     }
 
+    /** Unter dem Mindestbestand - gehört auf die Einkaufsliste. Wie in der App. */
+    function nachkaufen(artikel) {
+        return artikel.mindestbestand > 0 && !artikel.istBehaelter
+            && artikel.status !== 'verliehen' && gesamtStueck(artikel) < artikel.mindestbestand;
+    }
+
     /** Gross die Packungen (oder Stück), klein darunter die Einzelteile. */
     function mengeZelle(artikel) {
         var gesamt = gesamtStueck(artikel);
         var verpackung = artikel.istVerpackung && artikel.packungsGroesse > 0;
-        if (!verpackung && (artikel.menge === undefined || artikel.menge === 1)) {
+        var knapp = nachkaufen(artikel);
+        if (!verpackung && !knapp && (artikel.menge === undefined || artikel.menge === 1)) {
             return '';
         }
         var gross = verpackung ? artikel.menge : gesamt;
-        return '<span class="mengegross' + (gesamt === 0 ? ' leerbestand' : '') + '">'
-            + gross + '</span> <span class="leer">'
+        return '<span class="mengegross' + (gesamt === 0 ? ' leerbestand' : knapp ? ' knapp' : '')
+            + '">' + gross + '</span> <span class="leer">'
             + (gesamt === 0 ? 'leer' : verpackung ? 'Pack.' : 'Stück') + '</span>'
             + (verpackung && gesamt > 0
-                ? '<div class="mengeklein">' + gesamt + ' Stück</div>' : '');
+                ? '<div class="mengeklein">' + gesamt + ' Stück</div>' : '')
+            + (knapp ? '<div class="mengeklein knapp">nachkaufen</div>' : '');
     }
 
     function ort(artikel) {
@@ -545,6 +553,8 @@
         $('feldIstVerpackung').checked = !!stand.offen.istVerpackung;
         $('feldPackungsGroesse').value = stand.offen.packungsGroesse || '';
         $('feldAngebrochen').value = stand.offen.angebrochen || '';
+        $('feldMindestbestand').value = stand.offen.mindestbestand > 0
+            ? stand.offen.mindestbestand : '';
         mengenFelder();
         $('feldIstBehaelter').checked = !!stand.offen.istBehaelter;
         $('feldBehaelterArt').value = stand.offen.behaelterArt || '';
@@ -711,6 +721,7 @@
                 ? Math.max(1, parseInt($('feldPackungsGroesse').value, 10) || 1) : 0,
             angebrochen: $('feldIstVerpackung').checked
                 ? ($('feldAngebrochen').value.trim() || null) : null,
+            mindestbestand: Math.max(0, parseInt($('feldMindestbestand').value, 10) || 0),
             istBehaelter: $('feldIstBehaelter').checked,
             behaelterArt: $('feldIstBehaelter').checked
                 ? ($('feldBehaelterArt').value.trim() || null) : null,

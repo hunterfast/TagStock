@@ -168,6 +168,92 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- Unter dem Mindestbestand: die Einkaufsliste -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardNachkaufen"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="12dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/nachkaufen_hintergrund"
+            app:cardCornerRadius="14dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/nachkaufen_rand"
+            app:strokeWidth="1dp"
+            tools:visibility="visible">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:id="@+id/headerNachkaufen"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_einkauf"
+                        app:tint="@color/nachkaufen_text" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/textNachkaufenTitel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="?attr/textAppearanceTitleSmall"
+                            android:textColor="@color/nachkaufen_text"
+                            tools:text="2 Artikel nachkaufen" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/banner_nachkaufen_hinweis"
+                            android:textAppearance="?attr/textAppearanceBodySmall"
+                            android:textColor="@color/nachkaufen_text" />
+                    </LinearLayout>
+
+                    <ImageButton
+                        android:id="@+id/buttonNachkaufenTeilen"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/nachkaufen_teilen"
+                        android:src="@drawable/ic_teilen"
+                        app:tint="@color/nachkaufen_text" />
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_chevron_unten"
+                        app:tint="@color/nachkaufen_text" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/containerNachkaufen"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardVermisst"
             android:layout_width="match_parent"
@@ -349,6 +435,22 @@
                 android:layout_weight="1"
                 android:textAppearance="?attr/textAppearanceBodySmall"
                 tools:text="24 Artikel" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonSortieren"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/sortieren"
+                app:icon="@drawable/ic_sortieren" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonOrte"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/orte_titel"
+                app:icon="@drawable/ic_orte" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/buttonAuswahl"

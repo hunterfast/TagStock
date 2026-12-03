@@ -52,6 +52,7 @@ public class Schemapflege implements ApplicationRunner {
         spalten("artikel").put("packungs_groesse", "INTEGER NOT NULL DEFAULT 0");
         spalten("artikel").put("angebrochen", "TEXT");
         spalten("protokoll").put("eingegangen", "INTEGER");
+        spalten("artikel").put("mindestbestand", "INTEGER NOT NULL DEFAULT 0");
     }
 
     /** Indizes, die eine hier ergaenzte Spalte brauchen. */

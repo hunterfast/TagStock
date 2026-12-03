@@ -31,7 +31,6 @@ import de.tagstock.data.Packungen;
 import de.tagstock.data.Protokoll;
 import de.tagstock.data.Repository;
 import de.tagstock.databinding.ActivityArtikelDetailBinding;
-import de.tagstock.databinding.DialogMengeBinding;
 import de.tagstock.util.Dialogs;
 import de.tagstock.util.Einstellungen;
 import de.tagstock.util.Formatter;
@@ -53,6 +52,7 @@ public class ArtikelDetailActivity extends AppCompatActivity {
 
     /** Die gewoehnliche Schriftfarbe der grossen Zahl - 0 heisst: noch unbekannt. */
     private int mengeFarbe;
+    private int mindestFarbe;
 
     private ActivityArtikelDetailBinding binding;
     private Repository repository;
@@ -141,6 +141,7 @@ public class ArtikelDetailActivity extends AppCompatActivity {
 
         repository.beobachteProtokoll(artikelId).observe(this, eintraege -> {
             protokollAdapter.submitList(eintraege);
+            zuletztZeichnen(eintraege == null || eintraege.isEmpty() ? null : eintraege.get(0));
             binding.cardProtokoll.setVisibility(
                     eintraege == null || eintraege.isEmpty() ? View.GONE : View.VISIBLE);
             historieZeichnen(eintraege);
@@ -153,7 +154,15 @@ public class ArtikelDetailActivity extends AppCompatActivity {
         setTitle(artikel.name);
         binding.textName.setText(artikel.name);
 
-        FotoLader.laden(binding.imageFoto, artikel.fotoPfad, artikel.bildUrl, R.drawable.ic_artikel);
+        // Ohne Foto kein Platzhalter: Die leere Kiste nahm ein Viertel des
+        // Bildschirms ein und schob Menge und Entnehmen nach unten.
+        boolean hatFoto = Fotos.existiert(this, artikel.fotoPfad)
+                || (artikel.bildUrl != null && !artikel.bildUrl.isEmpty());
+        binding.imageFoto.setVisibility(hatFoto ? View.VISIBLE : View.GONE);
+        if (hatFoto) {
+            FotoLader.laden(binding.imageFoto, artikel.fotoPfad, artikel.bildUrl,
+                    R.drawable.ic_artikel);
+        }
 
         Formatter.statusPlakette(binding.chipStatus, artikel.status);
 
@@ -193,6 +202,23 @@ public class ArtikelDetailActivity extends AppCompatActivity {
         invalidateOptionsMenu();
     }
 
+    /**
+     * Wer hat zuletzt was getan? Seit das Protokoll aller Geraete hier ankommt,
+     * steht das gleich unter dem Namen - nicht erst ganz unten.
+     */
+    private void zuletztZeichnen(@Nullable Protokoll letzter) {
+        binding.textZuletzt.setVisibility(letzter == null ? View.GONE : View.VISIBLE);
+        if (letzter == null) {
+            return;
+        }
+        CharSequence wann = android.text.format.DateUtils.getRelativeTimeSpanString(
+                letzter.zeitpunkt, System.currentTimeMillis(),
+                android.text.format.DateUtils.MINUTE_IN_MILLIS);
+        binding.textZuletzt.setText(letzter.nutzer == null || letzter.nutzer.isEmpty()
+                ? getString(R.string.detail_zuletzt_ohne, letzter.aktion, wann)
+                : getString(R.string.detail_zuletzt, letzter.aktion, letzter.nutzer, wann));
+    }
+
     // ----------------------------------------------------------------- Menge
 
     /**
@@ -214,6 +240,22 @@ public class ArtikelDetailActivity extends AppCompatActivity {
         binding.textMengeGross.setTextColor(gesamt == 0
                 ? androidx.core.content.ContextCompat.getColor(this, R.color.status_fehlt)
                 : mengeFarbe);
+
+        binding.textMindestbestand.setVisibility(
+                artikel.mindestbestand > 0 ? View.VISIBLE : View.GONE);
+        if (artikel.mindestbestand > 0) {
+            boolean knapp = artikel.istNachzukaufen();
+            binding.textMindestbestand.setText(knapp
+                    ? getString(R.string.detail_mindestbestand_knapp, artikel.mindestbestand,
+                    artikel.fehlendeStueck())
+                    : getString(R.string.detail_mindestbestand, artikel.mindestbestand));
+            if (mindestFarbe == 0) {
+                mindestFarbe = binding.textMindestbestand.getCurrentTextColor();
+            }
+            binding.textMindestbestand.setTextColor(knapp
+                    ? androidx.core.content.ContextCompat.getColor(this,
+                    R.color.status_nachkaufen) : mindestFarbe);
+        }
 
         binding.textMengeGesamt.setVisibility(verpackung ? View.VISIBLE : View.GONE);
         if (verpackung) {
@@ -246,95 +288,37 @@ public class ArtikelDetailActivity extends AppCompatActivity {
     }
 
     /**
-     * Wie viele? Vorgabe ist eins - das ist der haeufigste Fall -, mehr geht
-     * ueber die Knoepfe oder durch Eintippen.
+     * Wie viele? Danach unten "Rueckgaengig" - fuer den Fall, dass man sich
+     * vertippt hat.
      */
     private void mengeFragen(Artikel artikel, boolean entnahme) {
-        int vorhanden = Packungen.gesamt(artikel);
-        boolean verpackung = artikel.istVerpackung && artikel.packungsGroesse > 0;
-        DialogMengeBinding maske = DialogMengeBinding.inflate(getLayoutInflater());
-
-        maske.textKopf.setText(entnahme
-                ? getString(R.string.entnehmen_kopf, artikel.name, vorhanden)
-                : getString(verpackung ? R.string.zugang_kopf_packungen
-                        : R.string.zugang_kopf_stueck, artikel.name));
-        maske.textHinweis.setVisibility(entnahme && verpackung ? View.VISIBLE : View.GONE);
-        maske.editAnzahl.setText("1");
-
-        Runnable danach = () -> {
-            int anzahl = gelesen(maske.editAnzahl);
-            int rest = entnahme
-                    ? Math.max(0, vorhanden - anzahl)
-                    : vorhanden + anzahl * (verpackung ? artikel.packungsGroesse : 1);
-            maske.textDanach.setText(android.text.Html.fromHtml(
-                    getString(R.string.entnehmen_danach, rest),
-                    android.text.Html.FROM_HTML_MODE_LEGACY));
-        };
-        danach.run();
-        maske.buttonWeniger.setOnClickListener(v -> {
-            maske.editAnzahl.setText(String.valueOf(Math.max(1, gelesen(maske.editAnzahl) - 1)));
-            danach.run();
-        });
-        maske.buttonMehr.setOnClickListener(v -> {
-            maske.editAnzahl.setText(String.valueOf(gelesen(maske.editAnzahl) + 1));
-            danach.run();
-        });
-        maske.editAnzahl.addTextChangedListener(new android.text.TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+        Mengenwahl.fragen(this, artikel, entnahme, anzahl -> {
+            String nutzer = Einstellungen.nutzer(this);
+            Artikel vorher = artikel.kopie();
+            int vorhanden = Packungen.gesamt(vorher);
+            if (entnahme) {
+                repository.entnehmen(artikel.id, anzahl, nutzer, genommen -> {
+                    if (genommen == 0) {
+                        Toast.makeText(this, R.string.entnehmen_nichts_da,
+                                Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    int rest = Math.max(0, vorhanden - genommen);
+                    Rueckgaengig.anbieten(binding.getRoot(), null,
+                            getString(R.string.entnehmen_erledigt, genommen, rest), vorher, rest,
+                            this::nachTragen);
+                    nachTragen();
+                });
+            } else {
+                // Erst wenn es gebucht ist - sonst ginge der alte Stand zum Server.
+                repository.zugang(artikel.id, anzahl, nutzer, neu -> {
+                    Rueckgaengig.anbieten(binding.getRoot(), null,
+                            getString(R.string.zugang_erledigt, neu), vorher, neu,
+                            this::nachTragen);
+                    nachTragen();
+                });
             }
-
-            @Override
-            public void onTextChanged(CharSequence s, int a, int b, int c) {
-            }
-
-            @Override
-            public void afterTextChanged(android.text.Editable s) {
-                danach.run();
-            }
-        });
-
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(entnahme ? R.string.entnehmen_titel : R.string.zugang_titel)
-                .setView(maske.getRoot())
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(entnahme ? R.string.entnehmen : R.string.zugang,
-                        (dialog, welcher) -> {
-                            int anzahl = gelesen(maske.editAnzahl);
-                            String nutzer = Einstellungen.nutzer(this);
-                            if (entnahme) {
-                                repository.entnehmen(artikel.id, anzahl, nutzer, genommen -> {
-                                    Toast.makeText(this, genommen == 0
-                                            ? getString(R.string.entnehmen_nichts_da)
-                                            : getString(R.string.entnehmen_erledigt, genommen,
-                                                    Math.max(0, vorhanden - genommen)),
-                                            Toast.LENGTH_SHORT).show();
-                                    nachTragen();
-                                });
-                            } else {
-                                repository.zugang(artikel.id, anzahl, nutzer, neu -> {
-                                    Toast.makeText(this,
-                                            getString(R.string.zugang_erledigt, neu),
-                                            Toast.LENGTH_SHORT).show();
-                                    // Erst wenn es gebucht ist - sonst ginge der
-                                    // alte Stand zum Server.
-                                    nachTragen();
-                                });
-                            }
-                        })
-                .show();
-    }
-
-    private int gelesen(com.google.android.material.textfield.TextInputEditText eingabe) {
-        String roh = eingabe.getText() == null ? "" : eingabe.getText().toString().trim();
-        if (roh.isEmpty()) {
-            return 1;
-        }
-        try {
-            return Math.max(1, Integer.parseInt(roh));
-        } catch (NumberFormatException unbrauchbar) {
-            return 1;
-        }
+        }, null);
     }
 
     /** Nach einer Mengenaenderung weiterreichen, damit der Server es erfaehrt. */
@@ -591,6 +575,7 @@ public class ArtikelDetailActivity extends AppCompatActivity {
         menu.findItem(R.id.action_leihbeleg).setVisible(
                 artikel != null && artikel.status == ArtikelStatus.VERLIEHEN);
         menu.findItem(R.id.action_etikett).setVisible(!bearbeitet);
+        menu.findItem(R.id.action_kopieren).setVisible(darf && !bearbeitet && artikel != null);
         menu.findItem(R.id.action_nfc).setVisible(
                 darf && !bearbeitet && NfcHelper.hasHardware(this));
         menu.findItem(R.id.action_anfragen).setVisible(!bearbeitet && artikel != null
@@ -619,6 +604,12 @@ public class ArtikelDetailActivity extends AppCompatActivity {
                         Toast.makeText(this, R.string.artikel_geloescht, Toast.LENGTH_SHORT).show();
                         finish();
                     });
+            return true;
+        }
+        if (id == R.id.action_kopieren && artikel != null) {
+            // Im Hinzufuegen-Bereich, mit allem ausser Kennung, Foto und Verlauf.
+            startActivity(MainActivity.vorlage(this, artikel.id));
+            finish();
             return true;
         }
         if (id == R.id.action_leihbeleg) {

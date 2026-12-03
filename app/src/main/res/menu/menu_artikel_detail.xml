@@ -23,6 +23,10 @@
         android:title="@string/nfc_schreiben_aktion"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_kopieren"
+        android:title="@string/vorlage_kopieren"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_loeschen"
         android:title="@string/action_delete"
         app:showAsAction="never" />

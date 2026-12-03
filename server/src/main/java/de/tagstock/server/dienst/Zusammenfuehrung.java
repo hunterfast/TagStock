@@ -83,6 +83,13 @@ public final class Zusammenfuehrung {
             ergebnis.istBehaelter = geraet.istBehaelter;
             ergebnis.behaelterArt = geraet.behaelterArt;
         }
+        // Aeltere Apps kennen den Mindestbestand nicht und schicken keinen -
+        // dann bleibt der vom Server.
+        if (geraet.mindestbestand != null && vomGeraet(new Object[]{zahl(basis.mindestbestand)},
+                new Object[]{zahl(geraet.mindestbestand)},
+                new Object[]{zahl(server.mindestbestand)}, geraetSpaeter)) {
+            ergebnis.mindestbestand = zahl(geraet.mindestbestand);
+        }
         // Gescannt ist gescannt - der juengste Scan zaehlt, egal von wem.
         ergebnis.zuletztGescannt = spaeter(geraet.zuletztGescannt, server.zuletztGescannt);
 
@@ -182,6 +189,10 @@ public final class Zusammenfuehrung {
         return wert == null || wert.trim().isEmpty() ? null : wert.trim();
     }
 
+    private static int zahl(Integer wert) {
+        return wert == null ? 0 : Math.max(0, wert);
+    }
+
     private static Long spaeter(Long a, Long b) {
         if (a == null) {
             return b;
@@ -209,6 +220,7 @@ public final class Zusammenfuehrung {
         a.istVerpackung = von.istVerpackung;
         a.packungsGroesse = von.packungsGroesse;
         a.angebrochen = von.angebrochen;
+        a.mindestbestand = von.mindestbestand;
         a.istBehaelter = von.istBehaelter;
         a.behaelterArt = von.behaelterArt;
         a.behaelterKennung = von.behaelterKennung;

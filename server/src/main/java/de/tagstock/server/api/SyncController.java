@@ -213,6 +213,10 @@ public class SyncController {
             return new Zuordnung(artikel.lokaleId, server.id, false, "Server ist neuer");
         } else {
             neu = artikel;
+            if (neu.mindestbestand == null) {
+                // Eine aeltere App kennt das Feld nicht - nicht auf 0 setzen.
+                neu.mindestbestand = server.mindestbestand;
+            }
         }
         Artikel belegt = artikelDaten.nachKennung(teamId, neu.rfidUid);
         if (belegt != null && !belegt.id.equals(server.id)) {

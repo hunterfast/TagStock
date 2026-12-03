@@ -132,6 +132,12 @@ public class ArtikelFormFragment extends Fragment {
                 }
             });
 
+    /** Ist "Status, Ausleihe und Warnung" aufgeklappt? */
+    private boolean mehrOffen;
+    /** Ein Artikel, der als Vorlage dient - wartet, bis die Ansicht steht. */
+    @Nullable
+    private Artikel vorlage;
+
     public static ArtikelFormFragment neu() {
         return new ArtikelFormFragment();
     }
@@ -214,6 +220,10 @@ public class ArtikelFormFragment extends Fragment {
         statusAuswahlFuellen();
         scanWarnungFuellen();
         kategorienLaden();
+        binding.headerMehr.setOnClickListener(v -> {
+            mehrOffen = !mehrOffen;
+            mehrZeichnen();
+        });
 
         if (artikelId != 0L) {
             binding.buttonSpeichern.setText(R.string.action_save);
@@ -236,9 +246,57 @@ public class ArtikelFormFragment extends Fragment {
             mengenFelder();
             behaelterFelder();
             behaelterLaden();
+            if (vorlage != null) {
+                fuellen(vorlage);
+                vorlage = null;
+            }
         }
         verleihFelder();
         fotoAnzeigen();
+        mehrZeichnen();
+    }
+
+    /**
+     * Fuellt das Formular mit einem bestehenden Artikel als Vorlage - etwa
+     * "Patchkabel 1 m" fuer "Patchkabel 2 m". Kennung, Foto und Verlauf
+     * gehoeren zum Original und bleiben leer.
+     */
+    public void vorlageUebernehmen(Artikel original) {
+        Artikel kopie = original.kopie();
+        kopie.id = 0L;
+        kopie.serverId = null;
+        kopie.basis = null;
+        kopie.rfidUid = null;
+        kopie.fotoPfad = null;
+        kopie.bildUrl = null;
+        kopie.zuletztGescannt = null;
+        kopie.name = getString(R.string.vorlage_name, original.name);
+        if (binding == null) {
+            vorlage = kopie;
+            return;
+        }
+        fuellen(kopie);
+        binding.editName.requestFocus();
+        binding.editName.selectAll();
+    }
+
+    /**
+     * Status, Ausleihe und Warnung braucht man selten - zugeklappt steht im
+     * Kopf, was eingestellt ist.
+     */
+    private void mehrZeichnen() {
+        if (binding == null) {
+            return;
+        }
+        binding.gruppeMehr.setVisibility(mehrOffen ? View.VISIBLE : View.GONE);
+        binding.imageMehr.setRotation(mehrOffen ? 180f : 0f);
+        String zusammenfassung = getString(status().labelRes) + " · "
+                + getString(warnung().labelRes);
+        String an = text(binding.editVerliehenAn.getText()).trim();
+        if (status() == ArtikelStatus.VERLIEHEN && !an.isEmpty()) {
+            zusammenfassung += " · " + an;
+        }
+        binding.textMehrZusammenfassung.setText(zusammenfassung);
     }
 
     /** Traegt eine gescannte Kennung nachtraeglich ein. */
@@ -400,6 +458,7 @@ public class ArtikelFormFragment extends Fragment {
         binding.dropdownStatus.setOnItemClickListener((parent, view, position, id) -> {
             binding.dropdownStatus.setTag(werte[position]);
             verleihFelder();
+            mehrZeichnen();
         });
     }
 
@@ -411,8 +470,10 @@ public class ArtikelFormFragment extends Fragment {
         }
         binding.dropdownWarnung.setAdapter(new ArrayAdapter<>(requireContext(),
                 android.R.layout.simple_list_item_1, namen));
-        binding.dropdownWarnung.setOnItemClickListener((parent, view, position, id) ->
-                binding.dropdownWarnung.setTag(werte[position]));
+        binding.dropdownWarnung.setOnItemClickListener((parent, view, position, id) -> {
+            binding.dropdownWarnung.setTag(werte[position]);
+            mehrZeichnen();
+        });
     }
 
     private void kategorienLaden() {
@@ -445,16 +506,21 @@ public class ArtikelFormFragment extends Fragment {
         binding.schalterVerpackung.setChecked(artikel.istVerpackung);
         binding.editPackungsGroesse.setText(artikel.packungsGroesse > 0
                 ? String.valueOf(artikel.packungsGroesse) : "");
+        binding.editMindestbestand.setText(artikel.mindestbestand > 0
+                ? String.valueOf(artikel.mindestbestand) : "");
         offenePackungen.clear();
         offenePackungen.addAll(Packungen.offene(artikel.angebrochen));
         mengenFelder();
         binding.schalterBehaelter.setChecked(artikel.istBehaelter);
         binding.dropdownBehaelterArt.setText(artikel.behaelterArt, false);
         liegtIn = artikel.behaelterKennung;
+        // Wer verliehen ist, will gleich sehen, an wen.
+        mehrOffen = artikel.status == ArtikelStatus.VERLIEHEN;
         verleihFelder();
         behaelterFelder();
         behaelterLaden();
         fotoAnzeigen();
+        mehrZeichnen();
     }
 
     // ----------------------------------------------------------------- Menge
@@ -795,6 +861,7 @@ public class ArtikelFormFragment extends Fragment {
         ziel.menge = zahl(binding.editMenge, 1);
         ziel.istVerpackung = binding.schalterVerpackung.isChecked();
         ziel.packungsGroesse = ziel.istVerpackung ? zahl(binding.editPackungsGroesse, 1) : 0;
+        ziel.mindestbestand = zahl(binding.editMindestbestand, 0);
         ziel.angebrochen = ziel.istVerpackung ? Packungen.alsText(offenePackungen) : null;
         // Raeumt Widersprueche weg, etwa einen Rest groesser als die Packung.
         Packungen.geradeziehen(ziel);
@@ -903,15 +970,18 @@ public class ArtikelFormFragment extends Fragment {
         binding.editMenge.setText("1");
         binding.schalterVerpackung.setChecked(false);
         binding.editPackungsGroesse.setText("");
+        binding.editMindestbestand.setText("");
         offenePackungen.clear();
         mengenFelder();
         binding.schalterBehaelter.setChecked(false);
         binding.dropdownBehaelterArt.setText("", false);
         liegtIn = null;
+        mehrOffen = false;
         verleihFelder();
         behaelterFelder();
         behaelterLaden();
         fotoAnzeigen();
+        mehrZeichnen();
     }
 
     private String wert(@Nullable String wert) {
