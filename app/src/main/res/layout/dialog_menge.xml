@@ -29,8 +29,14 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/buttonWeniger"
             style="@style/Widget.Material3.Button.OutlinedButton.Icon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            app:iconGravity="textStart"
             android:contentDescription="@string/menge_weniger"
             app:icon="@drawable/ic_minus"
             app:iconPadding="0dp" />
@@ -56,8 +62,14 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/buttonMehr"
             style="@style/Widget.Material3.Button.OutlinedButton.Icon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            app:iconGravity="textStart"
             android:contentDescription="@string/menge_mehr"
             app:icon="@drawable/ic_add"
             app:iconPadding="0dp" />

@@ -72,6 +72,14 @@
         <item name="android:textAppearance">?attr/textAppearanceLabelSmall</item>
     </style>
 
+    <!-- Vier Betriebsarten passen nur nebeneinander, wenn der Rand schmal ist. -->
+    <style name="Widget.TagStock.ModusKnopf" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
     <style name="Widget.TagStock.IconButton" parent="">
         <item name="android:layout_width">40dp</item>
         <item name="android:layout_height">40dp</item>

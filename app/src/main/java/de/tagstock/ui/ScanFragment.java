@@ -190,6 +190,8 @@ public class ScanFragment extends Fragment
         binding.buttonBuchen.setVisibility(neu == Modus.LISTE ? View.VISIBLE : View.GONE);
         // Gebucht, bereits da, unbekannt - beim Entnehmen zaehlt das nicht.
         binding.zeileZaehler.setVisibility(neu == Modus.ENTNEHMEN ? View.GONE : View.VISIBLE);
+        binding.zeileZaehlerText.setVisibility(
+                neu == Modus.ENTNEHMEN ? View.GONE : View.VISIBLE);
         binding.textHinweis.setText(hinweis(neu));
         scanner.entprellungZuruecksetzen();
     }
