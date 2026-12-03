@@ -195,9 +195,12 @@ public class OrteActivity extends AppCompatActivity {
                 } else {
                     b.imagePfeil.setVisibility(View.INVISIBLE);
                 }
-                b.imageArt.setImageResource(k.art == Ortsbaum.Art.ORT ? R.drawable.ic_orte
-                        : k.art == Ortsbaum.Art.BEHAELTER ? R.drawable.ic_box
-                        : R.drawable.ic_artikel);
+                // Orte und Behaelter mit Symbol, Artikel ohne - so stechen die
+                // Ebenen heraus. Der Platz bleibt, damit die Namen fluchten.
+                b.imageArt.setVisibility(k.art == Ortsbaum.Art.ARTIKEL
+                        ? View.INVISIBLE : View.VISIBLE);
+                b.imageArt.setImageResource(k.art == Ortsbaum.Art.ORT
+                        ? R.drawable.ic_orte : R.drawable.ic_box);
                 b.textName.setText(k.name);
                 // Orte und Behaelter kraeftig, Artikel normal.
                 b.textName.setTypeface(null, k.art == Ortsbaum.Art.ARTIKEL

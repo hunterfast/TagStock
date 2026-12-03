@@ -211,9 +211,18 @@ public class ArtikelDetailActivity extends AppCompatActivity {
         if (letzter == null) {
             return;
         }
-        CharSequence wann = android.text.format.DateUtils.getRelativeTimeSpanString(
-                letzter.zeitpunkt, System.currentTimeMillis(),
-                android.text.format.DateUtils.MINUTE_IN_MILLIS);
+        long jetzt = System.currentTimeMillis();
+        String wann;
+        if (jetzt - letzter.zeitpunkt < 60_000L) {
+            wann = getString(R.string.detail_gerade_eben);
+        } else {
+            // "Vor 5 Minuten" steht mitten im Satz - also klein.
+            wann = android.text.format.DateUtils.getRelativeTimeSpanString(letzter.zeitpunkt,
+                    jetzt, android.text.format.DateUtils.MINUTE_IN_MILLIS).toString();
+            if (!wann.isEmpty() && Character.isLetter(wann.charAt(0))) {
+                wann = Character.toLowerCase(wann.charAt(0)) + wann.substring(1);
+            }
+        }
         binding.textZuletzt.setText(letzter.nutzer == null || letzter.nutzer.isEmpty()
                 ? getString(R.string.detail_zuletzt_ohne, letzter.aktion, wann)
                 : getString(R.string.detail_zuletzt, letzter.aktion, letzter.nutzer, wann));

@@ -500,4 +500,5 @@
     <string name="kurz_entnehmen_lang">Scannen und entnehmen</string>
     <string name="kurz_neu">Neuer Artikel</string>
     <string name="kurz_neu_lang">Neuen Artikel anlegen</string>
+    <string name="detail_gerade_eben">gerade eben</string>
 </resources>
