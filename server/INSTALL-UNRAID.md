@@ -9,6 +9,57 @@ z. B. `192.168.1.50`).
 
 ---
 
+## Der einfache Weg: fertiges Abbild mit Unraid-Vorlage (empfohlen)
+
+Seit Server 2.8.0 liegt das fertige Abbild unter
+`ghcr.io/hunterfast/tagstock-server` – wie bei binhex, Home Assistant & Co.
+Unraid legt den Container dann aus einer **Vorlage** an. Im Docker-Reiter hat
+er damit alles, was die anderen auch haben: **Bearbeiten**, **Projektseite**,
+**Hilfe**, den **Autostart-Schalter** und die Anzeige *„Auf dem neusten
+Stand“* bzw. *„Aktualisierung verfügbar“*. Gebaut wird nichts mehr, und es
+bleiben keine verwaisten Abbilder liegen.
+
+**Ein Befehl im Unraid-Terminal** (`>_` oben rechts) – für eine neue
+Einrichtung genauso wie zum **Umstellen eines bestehenden Containers**:
+
+```bash
+wget -O /tmp/tagstock-einrichten.sh https://raw.githubusercontent.com/hunterfast/TagStock/claude/android-lager-app-barcode-nfc-qe3kev/server/unraid/einrichten.sh
+bash /tmp/tagstock-einrichten.sh
+```
+
+Das Skript übernimmt Port, Datenordner und alle Variablen (Admin-Passwort,
+Token, Registrierungscode …) des bisherigen Containers, holt das Abbild,
+schreibt die Vorlage nach
+`/boot/config/plugins/dockerMan/templates-user/my-tagstock-server.xml`, sichert
+die Datenbank, ersetzt den Container und räumt das alte, selbst gebaute Abbild
+weg. Die Daten in `/mnt/user/appdata/tagstock` bleiben unberührt. Danach im
+Docker-Reiter die Seite neu laden.
+
+**Lieber von Hand?**
+
+1. Vorlage holen:
+   ```bash
+   wget -O /boot/config/plugins/dockerMan/templates-user/my-tagstock-server.xml \
+     https://raw.githubusercontent.com/hunterfast/TagStock/claude/android-lager-app-barcode-nfc-qe3kev/server/unraid/my-tagstock-server.xml
+   ```
+2. Einen vorhandenen Container `tagstock-server` entfernen (Docker-Reiter →
+   Symbol anklicken → *Entfernen*; die Daten bleiben im Ordner).
+3. *Docker* → **Container hinzufügen** → oben bei *Vorlage* unter
+   „Benutzervorlagen“ **tagstock-server** wählen.
+4. **Admin-Passwort** eintragen (das Feld ist verdeckt), bei Bedarf unter
+   *Erweiterte Ansicht* das GitHub-Token → **Anwenden**.
+
+**Aktualisieren** geht dann wie bei jedem anderen Container: *Docker* →
+**Nach Aktualisierungen suchen** → beim TagStock-Server **Aktualisieren**.
+Unraid holt das neue Abbild, legt den Container mit denselben Einstellungen
+neu an und entfernt das alte Abbild. Einstellungen ändern: Symbol anklicken →
+**Bearbeiten**.
+
+Die Schritte 1 bis 4 weiter unten (selbst bauen) brauchst du auf diesem Weg
+nicht; ab Schritt 5 gilt alles genauso.
+
+---
+
 ## 0. Voraussetzungen
 
 | Was | Prüfen |

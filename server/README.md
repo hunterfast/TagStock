@@ -14,6 +14,19 @@ Bestand auch ohne Handy pflegen lässt.
 
 ## Auf Unraid einrichten
 
+**Am einfachsten mit der Unraid-Vorlage** – das fertige Abbild kommt von
+`ghcr.io/hunterfast/tagstock-server`, der Container hat danach im Docker-Reiter
+*Bearbeiten*, *Projektseite*, *Hilfe* und die Update-Anzeige. Ein Befehl im
+Unraid-Terminal, auch zum Umstellen eines bestehenden Containers:
+
+```bash
+wget -O /tmp/tagstock-einrichten.sh https://raw.githubusercontent.com/hunterfast/TagStock/claude/android-lager-app-barcode-nfc-qe3kev/server/unraid/einrichten.sh
+bash /tmp/tagstock-einrichten.sh
+```
+
+Einzelheiten und der Weg von Hand: [INSTALL-UNRAID.md](INSTALL-UNRAID.md).
+Die Vorlage selbst liegt unter [`unraid/my-tagstock-server.xml`](unraid/my-tagstock-server.xml).
+
 **Mit Docker Compose** (Plugin „Docker Compose Manager"):
 
 ```bash

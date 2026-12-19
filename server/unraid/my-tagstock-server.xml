@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<!--
+  Unraid-Vorlage fuer den TagStock-Server. Liegt sie unter
+  /boot/config/plugins/dockerMan/templates-user/my-tagstock-server.xml,
+  bietet Unraid sie bei "Container hinzufuegen" an - und der Container hat
+  danach Bearbeiten, Projektseite, Hilfe und die Update-Anzeige wie jeder
+  andere. Einrichten in einem Rutsch: server/unraid/einrichten.sh.
+-->
+<Container version="2">
+  <Name>tagstock-server</Name>
+  <Repository>ghcr.io/hunterfast/tagstock-server:latest</Repository>
+  <Registry>https://github.com/hunterfast/TagStock/pkgs/container/tagstock-server</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/hunterfast/TagStock/blob/claude/android-lager-app-barcode-nfc-qe3kev/server/INSTALL-UNRAID.md</Support>
+  <Project>https://github.com/hunterfast/TagStock</Project>
+  <ReadMe>https://github.com/hunterfast/TagStock/blob/claude/android-lager-app-barcode-nfc-qe3kev/server/README.md</ReadMe>
+  <Overview>Server fuer die TagStock-App: Bestand mit Barcode, QR und NFC, Teams mit Rollen, Leih-Anfragen und Abgleich zwischen mehreren Handys. Mit Weboberflaeche zum Verwalten und Aktualisieren.</Overview>
+  <Category>Tools: Productivity:</Category>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/hunterfast/TagStock/claude/android-lager-app-barcode-nfc-qe3kev/server/unraid/my-tagstock-server.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/hunterfast/TagStock/claude/android-lager-app-barcode-nfc-qe3kev/server/icon.png</Icon>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires/>
+  <Config Name="Web-Port" Target="8080" Default="8080" Mode="tcp" Description="Oberflaeche im Browser und Schnittstelle fuer die App" Type="Port" Display="always" Required="true" Mask="false">8080</Config>
+  <Config Name="Daten" Target="/data" Default="/mnt/user/appdata/tagstock" Mode="rw" Description="Datenbank, Bilder, App-Fassungen und Sicherungen" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/tagstock</Config>
+  <Config Name="Admin-Passwort" Target="TAGSTOCK_ADMIN_PASSWORT" Default="" Mode="" Description="Wer es kennt, wird Admin des Servers - beim Registrieren oder unter System. Leer: kein solcher Weg." Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="Registrierungscode" Target="TAGSTOCK_REGISTRIERUNGSCODE" Default="" Mode="" Description="Wenn gesetzt, braucht jede Registrierung nach der ersten diesen Code" Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="GitHub-Token" Target="TAGSTOCK_GITHUB_TOKEN" Default="" Mode="" Description="Freiwillig: Lesezugriff, damit der Server App und eigene Updates selbst holt" Type="Variable" Display="advanced" Required="false" Mask="true"/>
+</Container>

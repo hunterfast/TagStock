@@ -15,6 +15,18 @@ PORT=${TAGSTOCK_PORT:-8080}
 ZWEIG=${TAGSTOCK_ZWEIG:-claude/android-lager-app-barcode-nfc-qe3kev}
 PROJEKT=${TAGSTOCK_PROJEKT:-hunterfast/TagStock}
 
+# Legt Unraid den Container aus der Vorlage an (server/unraid/einrichten.sh),
+# kommt er als fertiges Abbild von ghcr.io - dann aktualisiert Unraid selbst.
+# Hier neu zu bauen und per docker run anzulegen, machte daraus wieder einen
+# "Drittanbieter"-Container ohne Bearbeiten.
+if [ "$(docker inspect "$NAME" --format '{{index .Config.Labels "net.unraid.docker.managed"}}' \
+        2>/dev/null || true)" = "dockerman" ]; then
+    echo "$NAME wird von Unraid verwaltet und laeuft aus dem fertigen Abbild."
+    echo "Aktualisieren: Docker-Reiter -> \"Nach Aktualisierungen suchen\" -> \"Aktualisieren\""
+    echo "- oder in der TagStock-Oberflaeche unter System."
+    exit 0
+fi
+
 echo "== Neuen Stand holen"
 cd "$QUELLE"
 

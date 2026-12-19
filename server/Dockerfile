@@ -8,7 +8,8 @@ COPY gradle gradle
 COPY gradlew settings.gradle build.gradle ./
 RUN chmod +x gradlew && ./gradlew --no-daemon dependencies --quiet || true
 COPY src src
-RUN ./gradlew --no-daemon bootJar
+RUN ./gradlew --no-daemon bootJar \
+    && sed -n "s/^version *= *'\([^']*\)'.*/\1/p" build.gradle | head -1 > /bau/version.txt
 
 FROM eclipse-temurin:21-jre
 LABEL de.tagstock.abbild="server" \
@@ -26,6 +27,9 @@ RUN useradd --system --uid 99 --gid 100 --create-home tagstock \
     || useradd --system --create-home tagstock
 WORKDIR /app
 COPY --from=bau /bau/build/libs/tagstock-server.jar app.jar
+# Welche Fassung im Abbild steckt - start.sh vergleicht sie mit einer
+# nachgeladenen und nimmt die neuere.
+COPY --from=bau /bau/version.txt version.txt
 # Der Start entscheidet, welche Fassung laeuft: die aus dem Abbild oder eine
 # neuere, die der Server sich selbst ins Volume gelegt hat.
 COPY start.sh /app/start.sh

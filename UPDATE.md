@@ -19,6 +19,19 @@ App und neuer Server zusammen und umgekehrt.
 
 ## Server aktualisieren
 
+### Mit der Unraid-Vorlage (empfohlen)
+
+Ist der Container aus der Vorlage angelegt
+([INSTALL-UNRAID.md → Der einfache Weg](server/INSTALL-UNRAID.md)), aktualisiert
+Unraid selbst: *Docker* → **Nach Aktualisierungen suchen** → beim
+TagStock-Server **Aktualisieren**. Das neue Abbild kommt von
+`ghcr.io/hunterfast/tagstock-server`; die CI legt es bei jeder Serverfassung
+dort ab. `update.sh` erkennt einen solchen Container und verweist auf diesen
+Weg, statt ihn neu zu bauen.
+
+Den Knopf in der Oberfläche (unten) gibt es weiterhin. Beim Start läuft
+immer die neuere Fassung – die aus dem Abbild oder die nachgeladene.
+
 ### Der bequeme Weg: der Server macht es selbst
 
 Ab Fassung 2.1.0 braucht es dafür weder Terminal noch Neubau:
