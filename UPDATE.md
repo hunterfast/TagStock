@@ -70,6 +70,10 @@ Das Skript macht der Reihe nach:
    und bleiben unberührt.
 5. **Nachsehen, ob er antwortet** – und prüfen, ob wirklich die erwartete
    Version läuft. Passt sie nicht, sagt das Skript es deutlich.
+6. **Aufräumen** – erst wenn die neue Fassung antwortet: Das alte Abbild und
+   die Zwischenstufe des Baus werden gelöscht, damit Unraid keine verwaisten
+   Abbilder (*orphan images*) anzeigt. Fremde Abbilder bleiben unberührt.
+   Reste aus früheren Updates entfernt einmalig `docker image prune -f`.
 
 Am Ende steht die Antwort des Servers auf dem Schirm:
 
@@ -100,7 +104,9 @@ docker logs tagstock-server --tail 80
 cd /mnt/user/appdata/tagstock-quelle
 git pull
 docker build -t tagstock-server server
-docker restart tagstock-server
+# Container neu anlegen - ein bloßes "docker restart" behält das alte Abbild:
+# Unraid: Docker-Reiter, Container anklicken, Edit, unten Apply
+docker image prune -f --filter label=org.opencontainers.image.title=TagStock-Server
 ```
 
 ### Wenn du die erste Fassung von Hand installiert hast
@@ -149,7 +155,9 @@ den Server kopieren, den alten Quellordner ersetzen und dann:
 
 ```bash
 docker build -t tagstock-server /mnt/user/appdata/tagstock-quelle/server
-docker restart tagstock-server
+# Container neu anlegen (Unraid: Container anklicken, Edit, Apply) -
+# "docker restart" allein behaelt das alte Abbild. Danach aufraeumen:
+docker image prune -f --filter label=org.opencontainers.image.title=TagStock-Server
 ```
 
 ### Heißt dein Container anders?
@@ -216,7 +224,9 @@ cd /mnt/user/appdata/tagstock-quelle
 git log --oneline -5                 # den letzten guten Stand suchen
 git checkout <kennung>               # dorthin zurück
 docker build -t tagstock-server server
-docker restart tagstock-server
+# Container neu anlegen (Unraid: Container anklicken, Edit, Apply) -
+# "docker restart" allein behaelt das alte Abbild. Danach aufraeumen:
+docker image prune -f --filter label=org.opencontainers.image.title=TagStock-Server
 ```
 
 Danach mit `git checkout claude/android-lager-app-barcode-nfc-qe3kev` wieder auf

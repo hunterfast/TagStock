@@ -17,6 +17,8 @@
     var stand = {
         token: localStorage.getItem('tagstock-token') || null,
         ich: null,
+        /** Kann man am Server per Admin-Passwort Admin werden? */
+        adminPerPasswort: false,
         teams: [],
         teamId: localStorage.getItem('tagstock-team') || null,
         rolle: 'mitglied',
@@ -104,6 +106,80 @@
         });
     }
 
+    /** Zwischen Anmelden und Registrieren hin und her. */
+    function registrierungZeigen(an) {
+        document.querySelector('#anmeldung .karte.anmeldung:not(#registrierung)').hidden = an;
+        $('registrierung').hidden = !an;
+        $('regAdminHuelle').hidden = !stand.adminPerPasswort;
+        (an ? $('regName') : $('anmeldeEmail')).focus();
+    }
+
+    function registrieren() {
+        var daten = {
+            name: $('regName').value.trim(),
+            email: $('regEmail').value.trim(),
+            passwort: $('regPasswort').value,
+            code: $('regCode').value.trim() || null,
+            adminPasswort: $('regAdminPasswort').value || null
+        };
+        if (!daten.email || !daten.passwort) {
+            $('regFehler').textContent = 'E-Mail und Passwort fehlen';
+            $('regFehler').hidden = false;
+            return;
+        }
+        $('knopfRegistrieren').disabled = true;
+        api('/auth/registrieren', {method: 'POST', body: JSON.stringify(daten)})
+            .then(function (antwort) {
+                stand.token = antwort.token;
+                localStorage.setItem('tagstock-token', stand.token);
+                $('regFehler').hidden = true;
+                $('regPasswort').value = '';
+                $('regAdminPasswort').value = '';
+                registrierungZeigen(false);
+                melden(antwort.benutzer && antwort.benutzer.verwalter
+                    ? 'Konto angelegt – du betreust jetzt den Server' : 'Konto angelegt');
+                starten();
+            }).catch(function (fehler) {
+                $('regFehler').textContent = fehler.message;
+                $('regFehler').hidden = false;
+            }).finally(function () {
+                $('knopfRegistrieren').disabled = false;
+            });
+    }
+
+    /** Ein bestehendes Konto wird mit dem Admin-Passwort zum Admin des Servers. */
+    function adminWerden() {
+        var passwort = $('adminPasswort').value;
+        if (!passwort) {
+            return;
+        }
+        $('knopfAdminWerden').disabled = true;
+        api('/ich/admin', {method: 'POST', body: JSON.stringify({adminPasswort: passwort})})
+            .then(function () {
+                $('adminPasswort').value = '';
+                $('adminHinweis').textContent = '';
+                melden('Du betreust jetzt den Server');
+                return starten();
+            }).then(function () {
+                bereichWechseln('system');
+            }).catch(function (fehler) {
+                $('adminHinweis').textContent = fehler.message;
+            }).finally(function () {
+                $('knopfAdminWerden').disabled = false;
+            });
+    }
+
+    /** Ohne Anmeldung: was der Server anbietet - etwa das Admin-Passwort. */
+    function statusLaden() {
+        return fetch('/api/v1/status').then(function (antwort) {
+            return antwort.ok ? antwort.json() : null;
+        }).then(function (status) {
+            stand.adminPerPasswort = !!(status && status.adminPerPasswort);
+        }).catch(function () {
+            stand.adminPerPasswort = false;
+        });
+    }
+
     function abmelden() {
         stand.token = null;
         localStorage.removeItem('tagstock-token');
@@ -146,7 +222,7 @@
             apkAnbieten();
             return;
         }
-        api('/ich').then(function (antwort) {
+        return api('/ich').then(function (antwort) {
             stand.ich = antwort.benutzer;
             $('werBinIch').textContent = stand.ich.name
                 + (stand.ich.verwalter ? ' · betreut den Server' : '');
@@ -972,6 +1048,8 @@
     // --------------------------------------------------------------- System
 
     function systemLaden() {
+        var verwalter = !!(stand.ich && stand.ich.verwalter);
+        $('karteAdmin').hidden = verwalter || !stand.adminPerPasswort;
         serverLaden(false);
         appLaden();
     }
@@ -1007,14 +1085,17 @@
                 + zeile('Bei GitHub gefragt', nachgesehenText(stand));
 
             var neuer = stand.neuerVorhanden === true;
-            $('knopfServerEinspielen').hidden = !neuer || !stand.selbstMoeglich;
+            // Einspielen und Zurueck darf nur, wer den Server betreut.
+            var darf = !!(ich() && ich().verwalter);
+            $('knopfServerEinspielen').hidden = !neuer || !stand.selbstMoeglich || !darf;
             if (neuer) {
                 $('knopfServerEinspielen').textContent =
                     'Auf ' + stand.neuesteVersion + ' aktualisieren und neu starten';
             }
-            $('knopfServerZurueck').hidden = !stand.rueckwegMoeglich;
+            $('knopfServerZurueck').hidden = !stand.rueckwegMoeglich || !darf;
             $('serverHinweis').textContent = stand.hinweis || (nachsehen && !neuer
-                ? 'Der Server ist auf dem neuesten Stand.' : '');
+                ? 'Der Server ist auf dem neuesten Stand.'
+                : neuer && !darf ? 'Aktualisieren darf nur, wer den Server betreut.' : '');
         }).catch(function (fehler) {
             $('serverHinweis').textContent = fehler.message;
         });
@@ -1086,6 +1167,11 @@
         });
     }
 
+    /** Das eigene Konto - im System-Bereich ist "stand" ein anderer. */
+    function ich() {
+        return stand.ich;
+    }
+
     function zeile(begriff, wert) {
         return '<dt>' + begriff + '</dt><dd>' + wert + '</dd>';
     }
@@ -1144,6 +1230,24 @@
             }
         };
         $('knopfAbmelden').onclick = abmelden;
+        $('knopfZurRegistrierung').onclick = function () {
+            registrierungZeigen(true);
+        };
+        $('knopfZurAnmeldung').onclick = function () {
+            registrierungZeigen(false);
+        };
+        $('knopfRegistrieren').onclick = registrieren;
+        $('regAdminPasswort').onkeydown = function (ereignis) {
+            if (ereignis.key === 'Enter') {
+                registrieren();
+            }
+        };
+        $('knopfAdminWerden').onclick = adminWerden;
+        $('adminPasswort').onkeydown = function (ereignis) {
+            if (ereignis.key === 'Enter') {
+                adminWerden();
+            }
+        };
         $('teamWahl').onchange = function () {
             stand.teamId = $('teamWahl').value;
             localStorage.setItem('tagstock-team', stand.teamId);
@@ -1228,6 +1332,6 @@
                 $('knopfAppPruefen').disabled = false;
             });
         };
-        starten();
+        statusLaden().then(starten);
     });
 })();

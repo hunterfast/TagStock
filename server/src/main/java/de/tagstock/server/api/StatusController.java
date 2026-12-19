@@ -1,6 +1,7 @@
 package de.tagstock.server.api;
 
 import de.tagstock.server.dienst.Produktsuche;
+import de.tagstock.server.sicherheit.AdminPasswort;
 
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,11 +23,14 @@ public class StatusController {
     private final JdbcTemplate jdbc;
     private final Produktsuche produktsuche;
     private final BuildProperties bau;
+    private final AdminPasswort adminPasswort;
 
-    public StatusController(JdbcTemplate jdbc, Produktsuche produktsuche, BuildProperties bau) {
+    public StatusController(JdbcTemplate jdbc, Produktsuche produktsuche, BuildProperties bau,
+                            AdminPasswort adminPasswort) {
         this.jdbc = jdbc;
         this.produktsuche = produktsuche;
         this.bau = bau;
+        this.adminPasswort = adminPasswort;
     }
 
     @GetMapping("/status")
@@ -44,6 +48,9 @@ public class StatusController {
             // Damit die App sagen kann, wen sie fragt.
             ergebnis.put("gtinDienstName", produktsuche.dienst());
         }
+        // Ob sich jemand mit dem Admin-Passwort zum Admin machen kann - nur
+        // ob, nie welches. Die Oberflaeche blendet das Feld sonst aus.
+        ergebnis.put("adminPerPasswort", adminPasswort.eingerichtet());
         // Welcher Stand hier laeuft - ohne dafuer irgendwo nachzufragen.
         ergebnis.put("version", bau.getVersion());
         ergebnis.put("gebautAm", bau.getTime() == null ? null : bau.getTime().toString());

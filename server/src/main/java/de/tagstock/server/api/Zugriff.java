@@ -30,13 +30,13 @@ public class Zugriff {
     /** Rolle im Team; wirft, wenn das Konto nicht dazugehoert. */
     public String rolle(HttpServletRequest anfrage, String teamId) {
         Benutzer benutzer = benutzer(anfrage);
+        // Wer den Server betreut, darf in jedem Lager alles - auch in einem,
+        // in dem er selbst nur Mitglied ist.
+        if (benutzer.verwalter) {
+            return Rollen.ADMIN;
+        }
         String rolle = teamDaten.rolle(teamId, benutzer.id);
         if (rolle == null) {
-            // Wer den Server betreut, kommt ueberall hinein - sonst koennte er
-            // die Oberflaeche nicht fuer alle Lager anbieten.
-            if (benutzer.verwalter) {
-                return Rollen.ADMIN;
-            }
             throw ApiFehler.verboten("Kein Zugriff auf dieses Team");
         }
         return rolle;

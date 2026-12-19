@@ -134,4 +134,16 @@ class VerwaltungTest {
                 StandardCharsets.UTF_8);
         assertTrue(inhalt.contains("oberflaeche.js"), "Startseite ohne Oberflaeche");
     }
+
+    @Test
+    @Order(5)
+    void ohneAdminPasswortGibtEsDiesenWegNicht() throws Exception {
+        JsonNode status = senden(get("/api/v1/status"), 200);
+        assertEquals(false, status.get("adminPerPasswort").asBoolean());
+        JsonNode fehler = senden(mit(post("/api/v1/ich/admin"), gastToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"adminPasswort\":\"irgendwas\"}"), 403);
+        assertTrue(fehler.get("fehler").asText().contains("TAGSTOCK_ADMIN_PASSWORT"),
+                "Antwort: " + fehler);
+    }
 }

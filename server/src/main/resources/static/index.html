@@ -20,6 +20,24 @@
         <p><button id="knopfAnmelden" style="width:100%">Anmelden</button></p>
         <p id="anmeldeFehler" class="leer" hidden></p>
         <p class="leer" style="padding:0">Dieselben Zugangsdaten wie in der App.</p>
+        <p style="text-align:center"><button class="leise" id="knopfZurRegistrierung">Noch kein Konto? Registrieren</button></p>
+    </div>
+
+    <!-- Registrierung - wahlweise gleich als Admin, mit dem Admin-Passwort. -->
+    <div class="karte anmeldung" id="registrierung" hidden>
+        <h3>Konto anlegen</h3>
+        <div class="felder">
+            <label>Name<input id="regName" autocomplete="name"></label>
+            <label>E-Mail<input id="regEmail" type="email" autocomplete="username"></label>
+            <label>Passwort (mindestens 8 Zeichen)<input id="regPasswort" type="password" autocomplete="new-password"></label>
+            <label>Registrierungscode<input id="regCode" placeholder="nur falls am Server gesetzt"></label>
+            <label id="regAdminHuelle">Admin-Passwort (freiwillig)
+                <input id="regAdminPasswort" type="password" autocomplete="off" placeholder="nur wer den Server betreuen soll">
+            </label>
+        </div>
+        <p><button id="knopfRegistrieren" style="width:100%">Konto anlegen</button></p>
+        <p id="regFehler" class="leer" hidden></p>
+        <p style="text-align:center"><button class="leise" id="knopfZurAnmeldung">Zurück zur Anmeldung</button></p>
     </div>
     <!-- Die App muss sich auch ohne Konto laden lassen: ein frisches Geraet
          hat noch keins und soll trotzdem installieren koennen. -->
@@ -122,6 +140,17 @@
                 <h3>App für die Geräte</h3>
                 <dl id="appAngaben"></dl>
                 <p><button class="leise" id="knopfAppPruefen">Nach neuer App sehen</button></p>
+            </div>
+            <!-- Wer das Admin-Passwort kennt, betreut den Server mit. -->
+            <div class="karte" id="karteAdmin" hidden>
+                <h3>Admin werden</h3>
+                <p class="protokoll">Mit dem Admin-Passwort des Servers betreust du ihn mit:
+                    du siehst jedes Lager, darfst dort alles und spielst Aktualisierungen ein.</p>
+                <div class="felder">
+                    <label>Admin-Passwort<input id="adminPasswort" type="password" autocomplete="off"></label>
+                </div>
+                <p><button id="knopfAdminWerden">Admin werden</button></p>
+                <p id="adminHinweis" class="protokoll"></p>
             </div>
             <div class="karte" id="karteLager" hidden>
                 <h3>Alle Lager auf diesem Server</h3>

@@ -119,6 +119,8 @@ nav button.aktiv { color: var(--marke); border-bottom-color: var(--marke); }
 
 main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 section[hidden] { display: none; }
+/* "hidden" gilt immer - auch dort, wo eine Regel display setzt (etwa .felder label). */
+[hidden] { display: none !important; }
 
 .werkzeuge {
     display: flex;

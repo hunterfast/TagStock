@@ -64,8 +64,16 @@ Gescannt wird nur mit der App – NFC und Kamera hat der Browser nicht. Kennunge
 lassen sich in der Oberfläche aber von Hand eintragen.
 
 **Das erste angelegte Konto betreut den Server:** Es sieht jedes Lager, auch
-die, in denen es kein Mitglied ist, und darf dort arbeiten. Alle anderen sehen
-weiterhin nur ihre eigenen.
+die, in denen es kein Mitglied ist, und darf dort alles – Aktualisierungen
+eingeschlossen. Alle anderen sehen weiterhin nur ihre eigenen.
+
+**Weitere Admins per Passwort:** Ist am Container `TAGSTOCK_ADMIN_PASSWORT`
+gesetzt, wird Admin des Servers, wer es kennt – entweder gleich beim
+**Registrieren** (Feld „Admin-Passwort“ auf der Anmeldeseite, ersetzt dann auch
+den Registrierungscode) oder später mit einem bestehenden Konto unter
+**System → Admin werden**. Nach fünf falschen Versuchen ist die Adresse für
+15 Minuten gesperrt. Ohne die Variable gibt es diesen Weg nicht; das Passwort
+steht bewusst nicht im Quelltext, denn das Projekt ist öffentlich.
 
 Die Oberfläche gehört nicht ins offene Internet; davor gehört ein Reverse Proxy
 mit TLS oder ein VPN.
@@ -79,6 +87,7 @@ mit TLS oder ein VPN.
 | `TAGSTOCK_BILD_MAX_MB` | Größtes erlaubtes Bild in MB | `8` |
 | `TAGSTOCK_PORT` | Port im Container | `8080` |
 | `TAGSTOCK_REGISTRIERUNGSCODE` | Wenn gesetzt, braucht jede Registrierung nach der ersten diesen Code | leer |
+| `TAGSTOCK_ADMIN_PASSWORT` | Wer es kennt, wird Admin des Servers (beim Registrieren oder unter *System*); leer: kein solcher Weg | leer |
 | `TAGSTOCK_TOKEN_TAGE` | Gültigkeit einer Anmeldung in Tagen | `180` |
 | `TAGSTOCK_GTIN_DIENST` | Nachschlagedienst für Produktdaten: `aus`, `opengtindb` oder `eansearch` | `aus` |
 | `TAGSTOCK_GTIN_SCHLUESSEL` | Zugangsschlüssel des Dienstes, falls nötig | leer |

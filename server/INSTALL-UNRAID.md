@@ -150,6 +150,16 @@ Danach viermal **„Add another Path, Port, Variable, Label or Device"**:
 | Key | `TAGSTOCK_REGISTRIERUNGSCODE` |
 | Value | vorerst leer lassen (siehe Schritt 7) |
 
+**Variable (Admin-Passwort)**
+| Feld | Wert |
+|---|---|
+| Config Type | `Variable` |
+| Name | `Admin-Passwort` |
+| Key | `TAGSTOCK_ADMIN_PASSWORT` |
+| Value | dein Admin-Passwort |
+
+Wer dieses Passwort kennt, wird Admin des Servers – siehe Schritt 6b.
+
 **Icon (damit die Kachel dein Logo zeigt)**
 
 Im Feld *Icon URL* einfach `http://<server-ip>:8080/icon.png` eintragen – das
@@ -222,6 +232,27 @@ Wer darf was:
 | `admin` | ja | ja | ja | ja |
 | `lagerist` | ja | ja | ja | ja |
 | `mitglied` | nein | nein | nein | nein, darf nur fragen |
+
+---
+
+## 6b. Admin werden mit dem Admin-Passwort
+
+Admin des Servers ist zunächst das erste Konto. Es sieht jedes Lager, darf dort
+alles und spielt unter *System* Aktualisierungen ein. Weitere Konten werden
+Admin über das Admin-Passwort aus Schritt 4 (`TAGSTOCK_ADMIN_PASSWORT`):
+
+- **Neues Konto:** `http://<server-ip>:8080/` öffnen → **„Noch kein Konto?
+  Registrieren“** → Felder ausfüllen und unten das **Admin-Passwort**
+  eintragen. Es ersetzt dabei auch den Registrierungscode aus Schritt 7.
+- **Bestehendes Konto:** anmelden → Reiter **System** → Karte **„Admin
+  werden“** → Passwort eingeben.
+
+Groß- und Kleinschreibung zählen. Nach fünf falschen Versuchen ist die
+jeweilige Adresse für 15 Minuten gesperrt. Ist die Variable leer, gibt es
+beide Felder nicht.
+
+Die Variable nachträglich setzen: *Docker* → `tagstock-server` → *Edit* →
+**„Add another Path, Port, Variable…“** → wie oben → **Apply**.
 
 ---
 
@@ -299,6 +330,24 @@ Bricht der Bau ab, bleibt der laufende Container unangetastet – gewechselt wir
 erst, wenn das neue Abbild fertig ist. Die Sicherung landet unter
 `/mnt/user/appdata/tagstock/sicherungen/`.
 
+**Keine verwaisten Abbilder:** Jeder Neubau nimmt dem alten Abbild den Namen –
+Unraid zeigt es dann im Docker-Reiter als *orphan image*. Das Skript räumt
+deshalb auf, sobald die neue Fassung antwortet: Es löscht das alte Abbild und
+die Zwischenstufe des Baus. Fremde Abbilder rührt es nicht an.
+
+Liegen von früheren Updates noch verwaiste Abbilder herum, entfernt sie
+einmalig:
+
+```bash
+docker image prune -f
+```
+
+Das löscht nur namenlose Abbilder, an denen kein Container hängt – genau das,
+was Unraid als *orphan* anzeigt. Ganz ohne neue Abbilder kommt das Update aus
+der Oberfläche aus (*System → Aktualisieren*, siehe
+[../UPDATE.md](../UPDATE.md)): Dabei lädt der Server nur seine neue Fassung
+ins Volume.
+
 Hast du die erste Fassung ohne `git clone` installiert (Archiv im Browser
 geladen und entpackt), findet das Skript keinen Git-Ordner. Der Weg zurück auf
 die Schiene steht in [../UPDATE.md](../UPDATE.md#wenn-du-die-erste-fassung-von-hand-installiert-hast).
@@ -312,6 +361,9 @@ git pull
 docker build -t tagstock-server server
 # Weg B: im Docker-Reiter den Container anklicken, Edit, unten Apply
 # Weg A: cd server && docker compose up -d --build
+# danach das alte, jetzt namenlose Abbild wegräumen:
+docker image prune -f --filter label=org.opencontainers.image.title=TagStock-Server
+docker image prune -f --filter label=de.tagstock.abbild
 ```
 
 Die Daten liegen im Volume und überstehen das. Neue Tabellen legt der Server

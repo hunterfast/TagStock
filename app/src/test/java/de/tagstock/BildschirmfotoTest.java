@@ -143,6 +143,15 @@ public class BildschirmfotoTest {
             }
             foto(haupt.get(), "4b-entnehmen");
         });
+        versuche("7-neu", () -> {
+            BottomNavigationView leiste = haupt.get().findViewById(R.id.bottomNavigation);
+            leiste.setSelectedItemId(R.id.tab_neu);
+            foto(haupt.get(), "7-neu-geraet");
+            ganz(haupt.get(), "7-neu-geraet-ganz");
+            haupt.get().findViewById(R.id.buttonArtBehaelter).performClick();
+            foto(haupt.get(), "7b-neu-behaelter");
+            ganz(haupt.get(), "7b-neu-behaelter-ganz");
+        });
         haupt.pause().stop().destroy();
 
         versuche("5-orte", () -> {

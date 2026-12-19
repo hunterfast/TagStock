@@ -4,11 +4,14 @@ import de.tagstock.server.daten.BenutzerDaten;
 import de.tagstock.server.daten.TeamDaten;
 import de.tagstock.server.modell.Benutzer;
 import de.tagstock.server.modell.Team;
+import de.tagstock.server.sicherheit.AdminPasswort;
 import de.tagstock.server.sicherheit.Passwoerter;
 import de.tagstock.server.sicherheit.Tokens;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,18 +28,23 @@ import java.util.Map;
 @RequestMapping("/api/v1")
 public class AuthController {
 
+    private static final Logger LOG = LoggerFactory.getLogger(AuthController.class);
+
     /** Eingabe fuer Registrierung und Anmeldung. */
     public static class Zugangsdaten {
         public String email;
         public String name;
         public String passwort;
         public String code;
+        /** Freiwillig: wer es kennt, wird Admin des Servers. */
+        public String adminPasswort;
     }
 
     private final BenutzerDaten benutzerDaten;
     private final TeamDaten teamDaten;
     private final Passwoerter passwoerter;
     private final Tokens tokens;
+    private final AdminPasswort adminPasswort;
 
     @Value("${tagstock.token-gueltigkeit-tage:180}")
     private int gueltigkeitTage;
@@ -45,25 +53,33 @@ public class AuthController {
     private String registrierungsCode;
 
     public AuthController(BenutzerDaten benutzerDaten, TeamDaten teamDaten,
-                          Passwoerter passwoerter, Tokens tokens) {
+                          Passwoerter passwoerter, Tokens tokens, AdminPasswort adminPasswort) {
         this.benutzerDaten = benutzerDaten;
         this.teamDaten = teamDaten;
         this.passwoerter = passwoerter;
         this.tokens = tokens;
+        this.adminPasswort = adminPasswort;
     }
 
     @PostMapping("/auth/registrieren")
-    public Map<String, Object> registrieren(@RequestBody Zugangsdaten daten) {
+    public Map<String, Object> registrieren(HttpServletRequest anfrage,
+                                            @RequestBody Zugangsdaten daten) {
         String email = pflicht(daten.email, "E-Mail").toLowerCase();
         String passwort = pflicht(daten.passwort, "Passwort");
         if (passwort.length() < 8) {
             throw ApiFehler.ungueltig("Das Passwort braucht mindestens 8 Zeichen");
         }
+        // Wer das Admin-Passwort angibt, muss es auch kennen - sonst wird
+        // gar kein Konto angelegt, statt still eines ohne Adminrechte.
+        boolean alsAdmin = daten.adminPasswort != null && !daten.adminPasswort.isEmpty();
+        if (alsAdmin) {
+            adminPasswort.pruefen(daten.adminPasswort, anfrage.getRemoteAddr());
+        }
         // Der erste Zugang darf immer angelegt werden; danach greift der Code,
-        // sofern einer gesetzt ist.
+        // sofern einer gesetzt ist. Das Admin-Passwort wiegt schwerer als der Code.
         boolean ersterZugang = benutzerDaten.anzahl() == 0;
-        if (!ersterZugang && registrierungsCode != null && !registrierungsCode.isEmpty()
-                && !registrierungsCode.equals(daten.code)) {
+        if (!ersterZugang && !alsAdmin && registrierungsCode != null
+                && !registrierungsCode.isEmpty() && !registrierungsCode.equals(daten.code)) {
             throw ApiFehler.verboten("Registrierung nur mit gültigem Code");
         }
         if (benutzerDaten.nachEmail(email) != null) {
@@ -71,9 +87,13 @@ public class AuthController {
         }
         String name = daten.name == null || daten.name.trim().isEmpty()
                 ? email : daten.name.trim();
-        // Das erste Konto betreut den Server und sieht damit jedes Lager.
+        // Das erste Konto betreut den Server und sieht damit jedes Lager -
+        // ebenso jedes, das sich mit dem Admin-Passwort anmeldet.
         Benutzer benutzer = benutzerDaten.anlegen(email, name, passwoerter.hashen(passwort),
-                ersterZugang);
+                ersterZugang || alsAdmin);
+        if (alsAdmin) {
+            LOG.info("Neues Konto {} betreut jetzt den Server (Admin-Passwort)", email);
+        }
         return antwort(benutzer);
     }
 
@@ -105,6 +125,26 @@ public class AuthController {
         ergebnis.put("benutzer", benutzer);
         ergebnis.put("teams", teams);
         return ergebnis;
+    }
+
+    /**
+     * Ein bestehendes Konto wird Admin des Servers - wenn es das
+     * Admin-Passwort kennt. Danach sieht es in der Oberflaeche alles,
+     * Aktualisierungen eingeschlossen.
+     */
+    @PostMapping("/ich/admin")
+    public Map<String, Object> adminWerden(HttpServletRequest anfrage,
+                                           @RequestBody Zugangsdaten daten) {
+        Benutzer benutzer = angemeldeter(anfrage);
+        if (benutzer.verwalter) {
+            return Map.of("benutzer", benutzer);
+        }
+        adminPasswort.pruefen(daten.adminPasswort != null ? daten.adminPasswort
+                : daten.passwort, anfrage.getRemoteAddr());
+        benutzerDaten.verwalterSetzen(benutzer.id, true);
+        benutzer.verwalter = true;
+        LOG.info("Konto {} betreut jetzt den Server (Admin-Passwort)", benutzer.email);
+        return Map.of("benutzer", benutzer);
     }
 
     @PostMapping("/ich/name")

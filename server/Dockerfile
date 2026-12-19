@@ -1,5 +1,8 @@
 # Bauen und Ausfuehren in einem Rutsch, damit auf dem Server kein JDK noetig ist.
 FROM eclipse-temurin:21-jdk AS bau
+# Ohne BuildKit bleibt diese Zwischenstufe als namenloses Abbild liegen -
+# Unraid zeigt es als "verwaist". Am Etikett findet update.sh sie wieder.
+LABEL de.tagstock.abbild="bau"
 WORKDIR /bau
 COPY gradle gradle
 COPY gradlew settings.gradle build.gradle ./
@@ -8,7 +11,8 @@ COPY src src
 RUN ./gradlew --no-daemon bootJar
 
 FROM eclipse-temurin:21-jre
-LABEL org.opencontainers.image.title="TagStock-Server" \
+LABEL de.tagstock.abbild="server" \
+      org.opencontainers.image.title="TagStock-Server" \
       org.opencontainers.image.description="Bestand, Teams und Leih-Anfragen fuer die TagStock-App" \
       org.opencontainers.image.source="https://github.com/hunterfast/TagStock" \
       org.opencontainers.image.url="https://github.com/hunterfast/TagStock" \

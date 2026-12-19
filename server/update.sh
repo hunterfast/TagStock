@@ -63,7 +63,12 @@ fi
 echo "   $SICHERUNG"
 
 echo "== Abbild bauen"
-docker build -t "$ABBILD" "$QUELLE/server"
+# Das bisherige Abbild merken: Nach dem Bau verliert es seinen Namen und
+# laege sonst als "verwaistes" Abbild herum (Unraid: orphan image).
+ALT_ABBILD=$(docker image inspect -f '{{.Id}}' "$ABBILD" 2>/dev/null || true)
+docker build --force-rm -t "$ABBILD" "$QUELLE/server"
+# Die Zwischenstufe des Baus braucht niemand mehr.
+docker image prune -f --filter "label=de.tagstock.abbild=bau" >/dev/null 2>&1 || true
 
 echo "== Container erneuern"
 # Wichtig: docker restart startet nur den vorhandenen Container - und der haengt
@@ -107,6 +112,24 @@ else
     rm -f "$UMGEBUNG"
 fi
 
+# Erst wenn die neue Fassung laeuft: das alte Abbild und frueher liegen
+# gebliebene, namenlose TagStock-Abbilder wegraeumen. Fremde Abbilder bleiben.
+aufraeumen() {
+    echo "== Alte Abbilder wegraeumen"
+    NEU_ABBILD=$(docker image inspect -f '{{.Id}}' "$ABBILD" 2>/dev/null || true)
+    if [ -n "$ALT_ABBILD" ] && [ "$ALT_ABBILD" != "$NEU_ABBILD" ]; then
+        if docker image rm "$ALT_ABBILD" >/dev/null 2>&1; then
+            echo "   altes Abbild entfernt"
+        else
+            echo "   altes Abbild wird noch von einem Container benutzt - bleibt"
+        fi
+    fi
+    for ETIKETT in "de.tagstock.abbild" "org.opencontainers.image.title=TagStock-Server"; do
+        docker image prune -f --filter "label=$ETIKETT" >/dev/null 2>&1 || true
+    done
+    echo "   keine verwaisten TagStock-Abbilder mehr"
+}
+
 echo "== Warten, bis der Server antwortet"
 ERWARTET=$(grep -m1 "^version" "$QUELLE/server/build.gradle" \
     | sed "s/[^']*'\([^']*\)'.*/\1/")
@@ -118,6 +141,7 @@ while [ $i -lt 30 ]; do
         case "$ANTWORT" in
             *"\"version\":\"$ERWARTET\""*)
                 echo "   laeuft: $ERWARTET"
+                aufraeumen
                 exit 0
                 ;;
             *)

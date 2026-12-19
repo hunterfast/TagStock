@@ -66,8 +66,13 @@ Eine Ikea-Box, eine Schublade, ein Regal: Wer etwas wegstellt, legt es als
 **Behälter** an und klebt ihm eine eigene Kennung auf – NFC-Tag oder Barcode.
 Danach lässt sich hineinräumen.
 
-- Im Formular: Schalter *„Ist ein Behälter"* samt Art (Box, Schublade, Regal …)
-  und die Auswahl *„Liegt in"* – wahlweise durch Scannen des Behälters.
+- **Hinzufügen hat zwei Bereiche:** oben umschalten zwischen **Geräte & Co.**
+  (mit Menge, Verpackung, Mindestbestand) und **Behälter & Boxen** (mit Art –
+  Box, Schublade, Regal … – und Pflicht-Kennung, ohne Menge). Neue Boxen warnen
+  nicht, wenn sie lange nicht gescannt wurden; nach dem Anlegen bietet die App
+  gleich *„Einräumen“* an. Der zuletzt gewählte Bereich bleibt, damit sich
+  mehrere Boxen hintereinander anlegen lassen.
+- In beiden: die Auswahl *„Liegt in"* – wahlweise durch Scannen des Behälters.
 - In der Detailansicht eines Behälters steht sein **Inhalt**; ein Tipp springt
   hinein. Über *„Etwas einräumen"* scannt man Gegenstand für Gegenstand direkt
   hinein.

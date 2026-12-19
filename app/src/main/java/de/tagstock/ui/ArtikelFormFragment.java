@@ -18,6 +18,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.Snackbar;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -134,6 +135,11 @@ public class ArtikelFormFragment extends Fragment {
 
     /** Ist "Status, Ausleihe und Warnung" aufgeklappt? */
     private boolean mehrOffen;
+    /**
+     * Hat jemand die Scan-Warnung selbst gewaehlt (oder kommt sie aus einem
+     * Artikel)? Dann bleibt sie beim Wechsel zwischen Geraet und Behaelter.
+     */
+    private boolean warnungVonHand;
     /** Ein Artikel, der als Vorlage dient - wartet, bis die Ansicht steht. */
     @Nullable
     private Artikel vorlage;
@@ -174,7 +180,11 @@ public class ArtikelFormFragment extends Fragment {
                 scanLauncher.launch(ScannerActivity.intent(requireContext())));
         binding.buttonBehaelterScannen.setOnClickListener(v ->
                 behaelterScan.launch(ScannerActivity.intent(requireContext())));
-        binding.schalterBehaelter.setOnCheckedChangeListener((knopf, an) -> behaelterFelder());
+        binding.gruppeArt.addOnButtonCheckedListener((gruppe, knopf, an) -> {
+            if (an) {
+                artGewechselt();
+            }
+        });
         behaelterArtenLaden();
 
         binding.schalterVerpackung.setOnCheckedChangeListener((knopf, an) -> mengenFelder());
@@ -253,6 +263,44 @@ public class ArtikelFormFragment extends Fragment {
         }
         verleihFelder();
         fotoAnzeigen();
+        artGewechselt();
+    }
+
+    // ------------------------------------------------------------ Geraet/Box
+
+    private boolean istBehaelterModus() {
+        return binding.gruppeArt.getCheckedButtonId() == R.id.buttonArtBehaelter;
+    }
+
+    private void artSetzen(boolean behaelterFall) {
+        binding.gruppeArt.check(behaelterFall ? R.id.buttonArtBehaelter : R.id.buttonArtGegenstand);
+        artGewechselt();
+    }
+
+    /**
+     * Zwei Bereiche: Geraete & Co. haben eine Menge, Behaelter & Boxen nicht -
+     * dafuer eine Art (Box, Schublade, Regal) und zwingend eine eigene Kennung.
+     */
+    private void artGewechselt() {
+        if (binding == null) {
+            return;
+        }
+        boolean box = istBehaelterModus();
+        binding.gruppeMenge.setVisibility(box ? View.GONE : View.VISIBLE);
+        binding.inputName.setHint(getString(box ? R.string.form_name_behaelter
+                : R.string.artikel_name));
+        binding.textArtHinweis.setText(box ? R.string.form_art_behaelter_hinweis
+                : R.string.form_art_gegenstand_hinweis);
+        if (artikelId == 0L) {
+            binding.buttonSpeichern.setText(box ? R.string.behaelter_anlegen
+                    : R.string.artikel_anlegen);
+            // Eine Box verschwindet selten - sie warnt nicht, wenn sie lange
+            // nicht gescannt wurde. Wer selbst gewaehlt hat, behaelt seine Wahl.
+            if (!warnungVonHand) {
+                warnungSetzen(box ? ScanWarnung.NIEMALS : ScanWarnung.JAHR);
+            }
+        }
+        behaelterFelder();
         mehrZeichnen();
     }
 
@@ -472,6 +520,7 @@ public class ArtikelFormFragment extends Fragment {
                 android.R.layout.simple_list_item_1, namen));
         binding.dropdownWarnung.setOnItemClickListener((parent, view, position, id) -> {
             binding.dropdownWarnung.setTag(werte[position]);
+            warnungVonHand = true;
             mehrZeichnen();
         });
     }
@@ -511,7 +560,8 @@ public class ArtikelFormFragment extends Fragment {
         offenePackungen.clear();
         offenePackungen.addAll(Packungen.offene(artikel.angebrochen));
         mengenFelder();
-        binding.schalterBehaelter.setChecked(artikel.istBehaelter);
+        warnungVonHand = true;
+        artSetzen(artikel.istBehaelter);
         binding.dropdownBehaelterArt.setText(artikel.behaelterArt, false);
         liegtIn = artikel.behaelterKennung;
         // Wer verliehen ist, will gleich sehen, an wen.
@@ -674,7 +724,7 @@ public class ArtikelFormFragment extends Fragment {
      * sein - sie klebt am Moebel und wird beim Einraeumen gescannt.
      */
     private void behaelterFelder() {
-        boolean behaelterFall = binding.schalterBehaelter.isChecked();
+        boolean behaelterFall = istBehaelterModus();
         binding.inputBehaelterArt.setVisibility(behaelterFall ? View.VISIBLE : View.GONE);
         boolean ohneKennung = behaelterFall
                 && text(binding.editKennung.getText()).trim().isEmpty();
@@ -865,7 +915,7 @@ public class ArtikelFormFragment extends Fragment {
         ziel.angebrochen = ziel.istVerpackung ? Packungen.alsText(offenePackungen) : null;
         // Raeumt Widersprueche weg, etwa einen Rest groesser als die Packung.
         Packungen.geradeziehen(ziel);
-        ziel.istBehaelter = binding.schalterBehaelter.isChecked();
+        ziel.istBehaelter = istBehaelterModus();
         ziel.behaelterArt = ziel.istBehaelter
                 ? Formatter.leerZuNull(text(binding.dropdownBehaelterArt.getText())) : null;
         ziel.behaelterKennung = Formatter.leerZuNull(liegtIn);
@@ -902,8 +952,12 @@ public class ArtikelFormFragment extends Fragment {
                 return;
             }
             aufraeumen(ziel.fotoPfad);
-            Toast.makeText(requireContext(), R.string.artikel_gespeichert,
-                    Toast.LENGTH_SHORT).show();
+            boolean neuerBehaelter = ziel.istBehaelter && original == null
+                    && getActivity() instanceof MainActivity;
+            if (!neuerBehaelter) {
+                Toast.makeText(requireContext(), R.string.artikel_gespeichert,
+                        Toast.LENGTH_SHORT).show();
+            }
             if (Einstellungen.serverAktiv(requireContext())) {
                 // Sofort weiterreichen, damit vor allem das Bild zeitnah auf dem
                 // Server landet. Klappt das nicht, ist es schon vorgemerkt.
@@ -918,9 +972,22 @@ public class ArtikelFormFragment extends Fragment {
             if (getActivity() instanceof ArtikelDetailActivity) {
                 ((ArtikelDetailActivity) getActivity()).bearbeitenBeenden();
             } else {
+                android.app.Activity activity = getActivity();
                 zuruecksetzen();
-                if (getActivity() instanceof MainActivity) {
-                    ((MainActivity) getActivity()).zeigeBestand();
+                if (activity instanceof MainActivity) {
+                    ((MainActivity) activity).zeigeBestand();
+                }
+                if (neuerBehaelter) {
+                    // Wer eine Box anlegt, will meist gleich etwas hineinlegen.
+                    long neueId = ergebnis.id;
+                    Snackbar.make(activity.findViewById(android.R.id.content),
+                                    getString(R.string.behaelter_angelegt, ziel.name),
+                                    Snackbar.LENGTH_LONG)
+                            .setAnchorView(R.id.bottomNavigation)
+                            .setAction(R.string.behaelter_jetzt_einraeumen, v ->
+                                    activity.startActivity(ArtikelDetailActivity.intent(
+                                            activity, neueId)))
+                            .show();
                 }
             }
         });
@@ -966,22 +1033,21 @@ public class ArtikelFormFragment extends Fragment {
         binding.editVerliehenAn.setText("");
         binding.editRueckgabe.setText("");
         statusSetzen(ArtikelStatus.VORHANDEN);
-        warnungSetzen(ScanWarnung.JAHR);
+        warnungVonHand = false;
         binding.editMenge.setText("1");
         binding.schalterVerpackung.setChecked(false);
         binding.editPackungsGroesse.setText("");
         binding.editMindestbestand.setText("");
         offenePackungen.clear();
         mengenFelder();
-        binding.schalterBehaelter.setChecked(false);
+        // Der Bereich bleibt: Wer Boxen anlegt, legt meist mehrere hintereinander an.
         binding.dropdownBehaelterArt.setText("", false);
         liegtIn = null;
         mehrOffen = false;
         verleihFelder();
-        behaelterFelder();
         behaelterLaden();
         fotoAnzeigen();
-        mehrZeichnen();
+        artGewechselt();
     }
 
     private String wert(@Nullable String wert) {

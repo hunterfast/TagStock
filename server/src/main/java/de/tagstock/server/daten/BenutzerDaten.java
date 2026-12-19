@@ -58,6 +58,11 @@ public class BenutzerDaten {
         return anzahl == null ? 0 : anzahl;
     }
 
+    public void verwalterSetzen(String benutzerId, boolean verwalter) {
+        jdbc.update("UPDATE benutzer SET verwalter = ? WHERE id = ?", verwalter ? 1 : 0,
+                benutzerId);
+    }
+
     public void namenAendern(String benutzerId, String name) {
         jdbc.update("UPDATE benutzer SET name = ? WHERE id = ?", name, benutzerId);
     }

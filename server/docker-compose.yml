@@ -20,6 +20,10 @@ services:
       # Leer: jeder, der den Server erreicht, darf sich registrieren.
       # Gesetzt: jede Registrierung nach der ersten braucht diesen Code.
       TAGSTOCK_REGISTRIERUNGSCODE: ""
+      # Wer dieses Passwort kennt, wird Admin des Servers - beim Registrieren
+      # oder spaeter in der Oberflaeche unter System. Wie das Token in die
+      # .env daneben, nicht hierher:  TAGSTOCK_ADMIN_PASSWORT=...
+      TAGSTOCK_ADMIN_PASSWORT: "${TAGSTOCK_ADMIN_PASSWORT:-}"
       TAGSTOCK_TOKEN_TAGE: "180"
       # Lesezugriff aufs Projekt: damit holt sich der Server die App und
       # erkennt, ob es einen neueren Stand gibt. Der Wert gehoert nicht in

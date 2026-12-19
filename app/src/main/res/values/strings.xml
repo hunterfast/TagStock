@@ -343,7 +343,6 @@
     <string name="zugang_kopf_packungen">%1$s · wie viele Packungen kommen dazu?</string>
     <string name="zugang_kopf_stueck">%1$s · wie viele Stück kommen dazu?</string>
     <string name="zugang_erledigt">Jetzt %1$d Stück</string>
-    <string name="behaelter_schalter">Ist ein Behälter – Box, Schublade, Regal …</string>
     <string name="behaelter_braucht_kennung">Ein Behälter braucht eine eigene Kennung. Sie klebt am Möbel und wird beim Einräumen gescannt.</string>
     <string name="behaelter_art">Art des Behälters</string>
     <string name="behaelter_liegt_in">Liegt in</string>
@@ -501,4 +500,12 @@
     <string name="kurz_neu">Neuer Artikel</string>
     <string name="kurz_neu_lang">Neuen Artikel anlegen</string>
     <string name="detail_gerade_eben">gerade eben</string>
+    <string name="form_art_gegenstand">Geräte &amp; Co.</string>
+    <string name="form_art_behaelter">Behälter &amp; Boxen</string>
+    <string name="form_art_gegenstand_hinweis">Werkzeug, Elektronik, Kabel, Verbrauchsmaterial – alles, was irgendwo liegt.</string>
+    <string name="form_art_behaelter_hinweis">IKEA-Box, Schublade, Regal – alles, in das man etwas hineinlegt. Bekommt einen eigenen NFC-Tag oder QR-Code.</string>
+    <string name="form_name_behaelter">Bezeichnung, z. B. IKEA-Box blau</string>
+    <string name="behaelter_anlegen">Behälter anlegen</string>
+    <string name="behaelter_angelegt">„%1$s“ angelegt</string>
+    <string name="behaelter_jetzt_einraeumen">Einräumen</string>
 </resources>
