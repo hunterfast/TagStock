@@ -701,6 +701,24 @@
      * ist, zeigen was drinsteckt. Ohne eigene Kennung kann er keiner sein -
      * die klebt am Möbel und wird beim Einräumen gescannt.
      */
+    /**
+     * Liegt der Artikel in einem Behälter, kommen Standort und Lagerort von
+     * ihm – eingetragen und gesperrt. Der Server hält sich an dieselbe Regel.
+     */
+    function ortVomBehaelter() {
+        var kennung = $('feldLiegtIn').value;
+        var behaelter = kennung && !$('feldIstBehaelter').checked ? nachKennung(kennung) : null;
+        var gesperrt = !!(behaelter && behaelter.istBehaelter);
+        if (gesperrt) {
+            $('feldStandort').value = behaelter.standort || '';
+            $('feldLagerort').value = behaelter.lagerort || '';
+        }
+        ['feldStandort', 'feldLagerort'].forEach(function (feld) {
+            $(feld).readOnly = gesperrt;
+            $(feld).title = gesperrt ? 'Kommt vom Behälter „' + behaelter.name + '“' : '';
+        });
+    }
+
     function behaelterFelder(artikel) {
         var wahl = $('feldLiegtIn');
         wahl.innerHTML = '<option value="">– nirgends –</option>';
@@ -722,6 +740,7 @@
         wahl.value = liegtIn;
 
         $('feldBehaelterArtHuelle').hidden = !$('feldIstBehaelter').checked;
+        ortVomBehaelter();
 
         var kasten = $('behaelterInhalt');
         var inhalt = artikel && artikel.istBehaelter ? inhaltVon(artikel.rfidUid) : [];
@@ -1278,7 +1297,9 @@
         $('feldAngebrochen').oninput = mengenFelder;
         $('feldIstBehaelter').onchange = function () {
             $('feldBehaelterArtHuelle').hidden = !$('feldIstBehaelter').checked;
+            ortVomBehaelter();
         };
+        $('feldLiegtIn').onchange = ortVomBehaelter;
         $('knopfNeu').onclick = function () {
             artikelOeffnen(null);
         };

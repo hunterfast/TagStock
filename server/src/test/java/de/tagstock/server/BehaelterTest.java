@@ -42,6 +42,12 @@ class BehaelterTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Autowired
+    private de.tagstock.server.dienst.Behaelterort behaelterort;
+
     private final ObjectMapper mapper = new ObjectMapper();
 
     @BeforeAll
@@ -125,6 +131,70 @@ class BehaelterTest {
                 .content("{\"name\":\"Kiste\",\"rfidUid\":\"K-1\",\"istBehaelter\":false}"), 200);
 
         assertTrue(artikel(token, team, buch).get("behaelterKennung").isNull());
+    }
+
+    @Test
+    void wasInDerBoxLiegtStehtDortWoDieBoxSteht() throws Exception {
+        String token = konto("ort@test.de");
+        String team = team(token, "Haus");
+        String box = anlegen(token, team, "{\"name\":\"IKEA-Box\",\"rfidUid\":\"B-7\","
+                + "\"istBehaelter\":true,\"standort\":\"Werkstatt\",\"lagerort\":\"Regal A\"}")
+                .get("id").asText();
+        String schublade = anlegen(token, team, "{\"name\":\"Schublade\",\"rfidUid\":\"S-7\","
+                + "\"istBehaelter\":true,\"behaelterKennung\":\"B-7\"}").get("id").asText();
+
+        // Wer etwas einraeumt, muss den Ort nicht kennen - er kommt von der Box.
+        JsonNode shelly = anlegen(token, team, "{\"name\":\"Shelly\",\"standort\":\"Keller\","
+                + "\"behaelterKennung\":\"B-7\"}");
+        assertEquals("Werkstatt", shelly.get("standort").asText());
+        assertEquals("Regal A", shelly.get("lagerort").asText());
+        String bits = anlegen(token, team, "{\"name\":\"Bits\",\"behaelterKennung\":\"S-7\"}")
+                .get("id").asText();
+        assertEquals("Werkstatt", artikel(token, team, bits).get("standort").asText());
+
+        // Zieht die Box um, zieht alles mit - auch die Schublade darin und deren Inhalt.
+        senden(mitToken(put("/api/v1/teams/" + team + "/artikel/" + box), token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"IKEA-Box\",\"rfidUid\":\"B-7\",\"istBehaelter\":true,"
+                        + "\"standort\":\"Garage\",\"lagerort\":\"Regal C\"}"), 200);
+        for (String id : new String[]{shelly.get("id").asText(), schublade, bits}) {
+            JsonNode a = artikel(token, team, id);
+            assertEquals("Garage", a.get("standort").asText(), a.toString());
+            assertEquals("Regal C", a.get("lagerort").asText(), a.toString());
+        }
+        JsonNode verlauf = senden(mitToken(org.springframework.test.web.servlet.request
+                .MockMvcRequestBuilders.get("/api/v1/teams/" + team + "/artikel/" + bits
+                        + "/protokoll"), token), 200);
+        assertTrue(verlauf.toString().contains("Standort geändert"), verlauf.toString());
+
+        // Auch eine aeltere App, die einen anderen Ort schickt, aendert daran nichts.
+        senden(mitToken(post("/api/v1/teams/" + team + "/sync"), token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"artikel\":[{\"id\":\"" + bits + "\",\"lokaleId\":3,"
+                        + "\"name\":\"Bits\",\"standort\":\"Dachboden\","
+                        + "\"behaelterKennung\":\"S-7\",\"menge\":1,"
+                        + "\"geaendertAm\":" + (System.currentTimeMillis() + 60_000) + "}],"
+                        + "\"protokoll\":[]}"), 200);
+        assertEquals("Garage", artikel(token, team, bits).get("standort").asText());
+    }
+
+    @Test
+    void alterBestandWirdBeimStartAngeglichen() throws Exception {
+        String token = konto("alt@test.de");
+        String team = team(token, "Altbau");
+        anlegen(token, team, "{\"name\":\"Kiste\",\"rfidUid\":\"K-9\",\"istBehaelter\":true,"
+                + "\"standort\":\"Keller\"}");
+        String lampe = anlegen(token, team, "{\"name\":\"Lampe\",\"behaelterKennung\":\"K-9\"}")
+                .get("id").asText();
+        // So sah es vor der Regel aus: drin, aber woanders eingetragen.
+        jdbc.update("UPDATE artikel SET standort = 'Flur', lagerort = 'Haken'"
+                + " WHERE id = ?", lampe);
+
+        assertTrue(behaelterort.allesAngleichen() >= 1);
+        JsonNode a = artikel(token, team, lampe);
+        assertEquals("Keller", a.get("standort").asText());
+        assertTrue(a.get("lagerort").isNull(), a.toString());
+        assertEquals(0, behaelterort.allesAngleichen());
     }
 
     // ----------------------------------------------------------- Hilfsmittel

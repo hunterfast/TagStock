@@ -11,7 +11,9 @@ import androidx.lifecycle.LiveData;
 import de.tagstock.util.Abgleichplaner;
 import de.tagstock.util.Einstellungen;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -132,11 +134,17 @@ public class Repository {
                 return false;
             }
             String vorher = aktuell.behaelterKennung;
+            String alterStandort = aktuell.standort;
+            String alterLagerort = aktuell.lagerort;
             aktuell.behaelterKennung = wohin.rfidUid;
+            // Was in der Box liegt, ist dort, wo die Box ist.
+            ortVomBehaelter(aktuell);
             aktuell.geaendertAm = System.currentTimeMillis();
             aktuell.offen = true;
             artikelDao.update(aktuell);
             eintragen(aktuell, Protokoll.EINGERAEUMT, benennen(vorher), wohin.name, nutzer);
+            ortProtokollieren(aktuell, alterStandort, alterLagerort, nutzer);
+            ortWeitergeben(aktuell, nutzer, new HashSet<>());
             return true;
         }, callback);
     }
@@ -297,6 +305,8 @@ public class Repository {
                 // das in Ruhe.
                 neu.status = Packungen.statusFuer(neu.status, Packungen.gesamt(neu));
             }
+            // Liegt er in einem Behaelter, gilt dessen Standort und Lagerort.
+            ortVomBehaelter(neu);
             neu.geaendertAm = System.currentTimeMillis();
             neu.offen = true;
             try {
@@ -308,6 +318,8 @@ public class Repository {
                 }
                 artikelDao.update(neu);
                 inhaltNachziehen(vorher, neu, nutzer);
+                // Zieht eine Box um, zieht ihr Inhalt mit.
+                ortWeitergeben(neu, nutzer, new HashSet<>());
                 if (vorher != null) {
                     protokolliereUnterschiede(vorher, neu, nutzer);
                 }
@@ -417,7 +429,9 @@ public class Repository {
                                @Nullable Callback<Boolean> callback) {
         starte(() -> {
             Artikel aktuell = artikelDao.nachId(artikel.id);
-            if (aktuell == null || gleich(aktuell.standort, standort)) {
+            // Was in einer Box liegt, hat ihren Ort - umziehen heisst die Box umziehen.
+            if (aktuell == null || gleich(aktuell.standort, standort)
+                    || liegtInBehaelter(aktuell)) {
                 return false;
             }
             String alt = aktuell.standort;
@@ -426,6 +440,7 @@ public class Repository {
             aktuell.offen = true;
             artikelDao.update(aktuell);
             eintragen(aktuell, Protokoll.STANDORT, alt, standort, nutzer);
+            ortWeitergeben(aktuell, nutzer, new HashSet<>());
             return true;
         }, ergebnis -> {
             if (callback != null) {
@@ -468,7 +483,9 @@ public class Repository {
             int geaendert = 0;
             for (Long id : ids) {
                 Artikel artikel = artikelDao.nachId(id);
-                if (artikel == null || gleich(artikel.standort, standort)) {
+                // Was in einer Box liegt, zieht mit der Box um - nicht allein.
+                if (artikel == null || gleich(artikel.standort, standort)
+                        || liegtInBehaelter(artikel)) {
                     continue;
                 }
                 String alt = artikel.standort;
@@ -477,6 +494,7 @@ public class Repository {
                 artikel.offen = true;
                 artikelDao.update(artikel);
                 eintragen(artikel, Protokoll.STANDORT, alt, standort, nutzer);
+                ortWeitergeben(artikel, nutzer, new HashSet<>());
                 geaendert++;
             }
             return geaendert;
@@ -650,6 +668,114 @@ public class Repository {
             });
             return neu[0];
         }, callback);
+    }
+
+    // ------------------------------------------------------------ Behaelterort
+
+    /**
+     * Was in einem Behaelter liegt, ist dort, wo der Behaelter ist: Standort
+     * und Lagerort kommen von ihm. Gibt true zurueck, wenn sich etwas aendert.
+     */
+    private boolean ortVomBehaelter(Artikel artikel) {
+        Artikel behaelter = behaelterVon(artikel);
+        if (behaelter == null) {
+            return false;
+        }
+        boolean anders = !gleich(artikel.standort, behaelter.standort)
+                || !gleich(artikel.lagerort, behaelter.lagerort);
+        artikel.standort = behaelter.standort;
+        artikel.lagerort = behaelter.lagerort;
+        return anders;
+    }
+
+    private boolean liegtInBehaelter(Artikel artikel) {
+        return behaelterVon(artikel) != null;
+    }
+
+    @Nullable
+    private Artikel behaelterVon(Artikel artikel) {
+        String kennung = leer(artikel.behaelterKennung);
+        if (kennung == null) {
+            return null;
+        }
+        Artikel behaelter = artikelDao.nachKennung(kennung);
+        return behaelter == null || !behaelter.istBehaelter || behaelter.id == artikel.id
+                ? null : behaelter;
+    }
+
+    /**
+     * Zieht ein Behaelter um, zieht sein Inhalt mit - auch eine Box in der Box.
+     * Ohne Nutzer (beim Angleichen alter Daten) ohne Protokolleintrag. Gibt
+     * zurueck, wie viele Artikel sich geaendert haben.
+     */
+    private int ortWeitergeben(Artikel behaelter, @Nullable String nutzer, Set<Long> gesehen) {
+        String kennung = behaelter.istBehaelter ? leer(behaelter.rfidUid) : null;
+        if (kennung == null || !gesehen.add(behaelter.id)) {
+            return 0;
+        }
+        int geaendert = 0;
+        long jetzt = System.currentTimeMillis();
+        for (Artikel drin : artikelDao.inhaltVon(kennung)) {
+            if (drin.id == behaelter.id) {
+                continue;
+            }
+            String alterStandort = drin.standort;
+            String alterLagerort = drin.lagerort;
+            if (!gleich(alterStandort, behaelter.standort)
+                    || !gleich(alterLagerort, behaelter.lagerort)) {
+                drin.standort = behaelter.standort;
+                drin.lagerort = behaelter.lagerort;
+                drin.geaendertAm = jetzt;
+                drin.offen = true;
+                artikelDao.update(drin);
+                if (nutzer != null) {
+                    ortProtokollieren(drin, alterStandort, alterLagerort, nutzer);
+                }
+                geaendert++;
+            }
+            geaendert += ortWeitergeben(drin, nutzer, gesehen);
+        }
+        return geaendert;
+    }
+
+    private void ortProtokollieren(Artikel artikel, @Nullable String alterStandort,
+                                   @Nullable String alterLagerort, String nutzer) {
+        if (!gleich(alterStandort, artikel.standort)) {
+            eintragen(artikel, Protokoll.STANDORT, alterStandort, artikel.standort, nutzer);
+        }
+        if (!gleich(alterLagerort, artikel.lagerort)) {
+            eintragen(artikel, Protokoll.LAGERORT, alterLagerort, artikel.lagerort, nutzer);
+        }
+    }
+
+    /**
+     * Gleicht den ganzen Bestand an: Alles, was in einem Behaelter liegt, steht
+     * danach dort, wo der Behaelter steht. Fuer Daten von vor dieser Regel und
+     * von Geraeten mit aelterer App. Laeuft einmal je Start.
+     */
+    public void orteAngleichen(@Nullable Callback<Integer> callback) {
+        starte(() -> {
+            int gesamt = 0;
+            // Mehrere Durchgaenge, damit auch Boxen in Boxen stimmen.
+            for (int runde = 0; runde < 5; runde++) {
+                int geaendert = 0;
+                for (Artikel behaelter : artikelDao.behaelter()) {
+                    geaendert += ortWeitergeben(behaelter, null, new HashSet<>());
+                }
+                gesamt += geaendert;
+                if (geaendert == 0) {
+                    break;
+                }
+            }
+            if (gesamt > 0) {
+                Abgleichplaner.vormerken(context);
+            }
+            return gesamt;
+        }, ergebnis -> {
+            if (callback != null) {
+                callback.onResult(ergebnis);
+            }
+        });
     }
 
     // ----------------------------------------------------------------- Hilfen

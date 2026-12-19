@@ -51,6 +51,9 @@ public class MainActivity extends AppCompatActivity {
     private static final String AKTION_VORLAGE = "de.tagstock.action.VORLAGE";
     private static final String EXTRA_VORLAGE = "vorlage";
 
+    /** Einmal je Start: alles, was in einem Behaelter liegt, steht dort, wo er steht. */
+    private static boolean orteAngeglichen;
+
     @Nullable
     private Abgleichzustand abgleich;
     private int offeneAenderungen;
@@ -77,6 +80,10 @@ public class MainActivity extends AppCompatActivity {
         Randabstand.mitLeiste(binding.getRoot(), binding.bottomNavigation,
                 binding.fragmentContainer);
         repository = Repository.getInstance(this);
+        if (!orteAngeglichen) {
+            orteAngeglichen = true;
+            repository.orteAngleichen(null);
+        }
 
         setSupportActionBar(binding.toolbar);
 

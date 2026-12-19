@@ -508,4 +508,5 @@
     <string name="behaelter_anlegen">Behälter anlegen</string>
     <string name="behaelter_angelegt">„%1$s“ angelegt</string>
     <string name="behaelter_jetzt_einraeumen">Einräumen</string>
+    <string name="ort_vom_behaelter">Kommt vom Behälter „%1$s“ – zieht der um, zieht das hier mit</string>
 </resources>

@@ -178,6 +178,8 @@ public class ArtikelAdapter extends ListAdapter<Artikel, ArtikelAdapter.ArtikelH
 
             FotoLader.laden(binding.imageFoto, artikel.fotoPfad, artikel.bildUrl, R.drawable.ic_artikel);
             Formatter.statusPlakette(binding.textStatus, artikel.status);
+            // Behaelter sind Orte - ohne Status.
+            binding.textStatus.setVisibility(artikel.istBehaelter ? View.GONE : View.VISIBLE);
 
             String zeile = Formatter.zeile(context, artikel,
                     artikel.behaelterKennung == null ? null

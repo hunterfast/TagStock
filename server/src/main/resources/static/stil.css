@@ -205,6 +205,8 @@ dialog .inhalt { padding: 16px; max-height: 65vh; overflow: auto; }
 .felder label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--gedaempft); }
 .felder label.breit { grid-column: 1 / -1; }
 .felder input, .felder select, .felder textarea { color: var(--schrift); }
+/* Vom Behälter übernommen: lesbar, aber sichtbar nicht zum Ändern. */
+.felder input[readonly] { opacity: .65; cursor: not-allowed; }
 
 .liste { list-style: none; margin: 0; padding: 0; }
 .liste li {

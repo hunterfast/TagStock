@@ -4,6 +4,7 @@ import de.tagstock.server.daten.ArtikelDaten;
 import de.tagstock.server.daten.Bilderdienst;
 import de.tagstock.server.daten.KategorieDaten;
 import de.tagstock.server.daten.ProtokollDaten;
+import de.tagstock.server.dienst.Behaelterort;
 import de.tagstock.server.dienst.Packungen;
 import de.tagstock.server.modell.Artikel;
 import de.tagstock.server.modell.Benutzer;
@@ -36,14 +37,17 @@ public class ArtikelController {
     private final Bilderdienst bilder;
     private final Zugriff zugriff;
 
+    private final Behaelterort ort;
+
     public ArtikelController(ArtikelDaten artikelDaten, KategorieDaten kategorieDaten,
                              ProtokollDaten protokollDaten, Bilderdienst bilder,
-                             Zugriff zugriff) {
+                             Zugriff zugriff, Behaelterort ort) {
         this.artikelDaten = artikelDaten;
         this.kategorieDaten = kategorieDaten;
         this.protokollDaten = protokollDaten;
         this.bilder = bilder;
         this.zugriff = zugriff;
+        this.ort = ort;
     }
 
     @GetMapping("/artikel")
@@ -72,6 +76,8 @@ public class ArtikelController {
         pruefeKennung(teamId, eingabe.rfidUid, null);
         pruefeBehaelter(teamId, eingabe, null);
         Packungen.geradeziehen(eingabe);
+        // Liegt er in einem Behaelter, steht er dort, wo der Behaelter steht.
+        ort.uebernehmen(teamId, eingabe);
 
         eingabe.teamId = teamId;
         eingabe.id = null;
@@ -94,6 +100,7 @@ public class ArtikelController {
         pruefeKennung(teamId, eingabe.rfidUid, artikelId);
         pruefeBehaelter(teamId, eingabe, artikelId);
         Packungen.geradeziehen(eingabe);
+        ort.uebernehmen(teamId, eingabe);
         if (gleich(vorher.status, eingabe.status)
                 && Packungen.gesamt(vorher) != Packungen.gesamt(eingabe)) {
             // Menge im Formular auf 0 heisst "nicht vorhanden" - wie beim
@@ -111,6 +118,8 @@ public class ArtikelController {
         eingabe.geloescht = false;
         Artikel neu = artikelDaten.aktualisieren(eingabe);
         inhaltNachziehen(teamId, vorher, neu, benutzer.name);
+        // Zieht eine Box um, zieht ihr Inhalt mit.
+        ort.weitergeben(teamId, neu, benutzer.name);
         unterschiedeProtokollieren(teamId, vorher, neu, benutzer.name);
         return neu;
     }

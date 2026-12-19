@@ -403,6 +403,7 @@
             android:text="@string/form_abschnitt_ort" />
 
         <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/inputStandort"
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -419,6 +420,7 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/inputLagerort"
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -434,7 +436,9 @@
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <!-- Nur bei Geraeten & Co.: in welchem Behaelter - der bestimmt dann den Ort. -->
         <LinearLayout
+            android:id="@+id/zeileLiegtIn"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"

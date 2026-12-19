@@ -72,7 +72,10 @@ Danach lässt sich hineinräumen.
   nicht, wenn sie lange nicht gescannt wurden; nach dem Anlegen bietet die App
   gleich *„Einräumen“* an. Der zuletzt gewählte Bereich bleibt, damit sich
   mehrere Boxen hintereinander anlegen lassen.
-- In beiden: die Auswahl *„Liegt in"* – wahlweise durch Scannen des Behälters.
+- Bei Geräten & Co.: die Auswahl *„Liegt in"* – wahlweise durch Scannen des
+  Behälters. **Standort und Lagerort kommen dann vom Behälter** und sind im
+  Formular gesperrt; zieht die Box um, zieht ihr Inhalt mit (auch Schubladen in
+  der Box). Behälter selbst haben weder „Liegt in“ noch einen Status.
 - In der Detailansicht eines Behälters steht sein **Inhalt**; ein Tipp springt
   hinein. Über *„Etwas einräumen"* scannt man Gegenstand für Gegenstand direkt
   hinein.
@@ -263,6 +266,8 @@ allen Geräten.
 - **ArtikelLogikTest** rechnet Warnungen, Überfälligkeit, Suche, Filter,
   Sortierung und Mindestbestand nach.
 - **OrtsbaumTest** baut den Baum der Orte – samt Behältern im Kreis.
+- **BehaelterortTest** prüft, dass Inhalt dort steht, wo seine Box steht – beim
+  Speichern, Einräumen, Umziehen und für alten Bestand.
 - **SicherungTest** prüft JSON im Rundlauf und die CSV-Ausgabe samt Maskierung.
 - **GtinTest** rechnet Prüfziffern nach und ordnet Präfixe zu.
 - **PackungenTest** rechnet Mengen, Verpackungseinheiten und Entnahmen nach.

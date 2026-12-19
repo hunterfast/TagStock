@@ -145,6 +145,12 @@ public class ArtikelDaten {
                 leer(neueKennung), System.currentTimeMillis(), teamId, alteKennung);
     }
 
+    /** Was in diesem Behaelter liegt. */
+    public List<Artikel> inhaltVon(String teamId, String kennung) {
+        return jdbc.query("SELECT * FROM artikel WHERE team_id = ? AND behaelter_kennung = ?"
+                + " AND geloescht = 0", MAPPER, teamId, kennung);
+    }
+
     public int anzahl(String teamId) {
         Integer anzahl = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM artikel WHERE team_id = ? AND geloescht = 0",

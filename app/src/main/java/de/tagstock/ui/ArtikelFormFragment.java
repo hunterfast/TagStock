@@ -287,6 +287,10 @@ public class ArtikelFormFragment extends Fragment {
         }
         boolean box = istBehaelterModus();
         binding.gruppeMenge.setVisibility(box ? View.GONE : View.VISIBLE);
+        // Ein Behaelter liegt nirgends drin und hat keinen Status - er ist ein Ort.
+        binding.zeileLiegtIn.setVisibility(box ? View.GONE : View.VISIBLE);
+        binding.headerMehr.setVisibility(box ? View.GONE : View.VISIBLE);
+        ortVomBehaelterZeigen();
         binding.inputName.setHint(getString(box ? R.string.form_name_behaelter
                 : R.string.artikel_name));
         binding.textArtHinweis.setText(box ? R.string.form_art_behaelter_hinweis
@@ -336,7 +340,8 @@ public class ArtikelFormFragment extends Fragment {
         if (binding == null) {
             return;
         }
-        binding.gruppeMehr.setVisibility(mehrOffen ? View.VISIBLE : View.GONE);
+        binding.gruppeMehr.setVisibility(mehrOffen && !istBehaelterModus()
+                ? View.VISIBLE : View.GONE);
         binding.imageMehr.setRotation(mehrOffen ? 180f : 0f);
         String zusammenfassung = getString(status().labelRes) + " · "
                 + getString(warnung().labelRes);
@@ -750,10 +755,50 @@ public class ArtikelFormFragment extends Fragment {
             }
             binding.dropdownLiegtIn.setAdapter(new ArrayAdapter<>(requireContext(),
                     android.R.layout.simple_list_item_1, namen));
-            binding.dropdownLiegtIn.setOnItemClickListener((eltern, sicht, stelle, id) ->
-                    liegtIn = stelle == 0 ? null : behaelter.get(stelle - 1).rfidUid);
+            binding.dropdownLiegtIn.setOnItemClickListener((eltern, sicht, stelle, id) -> {
+                liegtIn = stelle == 0 ? null : behaelter.get(stelle - 1).rfidUid;
+                ortVomBehaelterZeigen();
+            });
             liegtInAnzeigen(namen);
+            ortVomBehaelterZeigen();
         });
+    }
+
+    /**
+     * Liegt das Geraet in einem Behaelter, kommen Standort und Lagerort von
+     * ihm - eingetragen und gesperrt. Ohne Behaelter sind die Felder frei.
+     */
+    private void ortVomBehaelterZeigen() {
+        if (binding == null) {
+            return;
+        }
+        Artikel box = istBehaelterModus() ? null : gewaehlterBehaelter();
+        boolean vomBehaelter = box != null;
+        if (vomBehaelter) {
+            binding.editStandort.setText(box.standort);
+            binding.editLagerort.setText(box.lagerort);
+        }
+        binding.inputStandort.setEnabled(!vomBehaelter);
+        binding.inputLagerort.setEnabled(!vomBehaelter);
+        binding.inputStandort.setHelperText(vomBehaelter
+                ? getString(R.string.ort_vom_behaelter, box.name)
+                : getString(R.string.artikel_standort_hilfe));
+        binding.inputLagerort.setHelperText(vomBehaelter
+                ? getString(R.string.ort_vom_behaelter, box.name)
+                : getString(R.string.artikel_lagerort_hilfe));
+    }
+
+    @Nullable
+    private Artikel gewaehlterBehaelter() {
+        if (liegtIn == null || liegtIn.isEmpty()) {
+            return null;
+        }
+        for (Artikel eintrag : behaelter) {
+            if (liegtIn.equals(eintrag.rfidUid)) {
+                return eintrag;
+            }
+        }
+        return null;
     }
 
     private void liegtInAnzeigen(List<String> namen) {
@@ -918,7 +963,11 @@ public class ArtikelFormFragment extends Fragment {
         ziel.istBehaelter = istBehaelterModus();
         ziel.behaelterArt = ziel.istBehaelter
                 ? Formatter.leerZuNull(text(binding.dropdownBehaelterArt.getText())) : null;
-        ziel.behaelterKennung = Formatter.leerZuNull(liegtIn);
+        // Ein Behaelter wird im Formular nirgends hineingelegt; liegt ein
+        // bestehender schon irgendwo, bleibt das so.
+        ziel.behaelterKennung = ziel.istBehaelter
+                ? (original == null ? null : original.behaelterKennung)
+                : Formatter.leerZuNull(liegtIn);
         if (ziel.istBehaelter && ziel.rfidUid == null) {
             binding.editKennung.setError(getString(R.string.behaelter_braucht_kennung));
             binding.editKennung.requestFocus();

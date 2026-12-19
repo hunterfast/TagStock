@@ -165,6 +165,9 @@ public class ArtikelDetailActivity extends AppCompatActivity {
         }
 
         Formatter.statusPlakette(binding.chipStatus, artikel.status);
+        // Ein Behaelter ist ein Ort: kein Status, keine Menge.
+        binding.chipStatus.setVisibility(artikel.istBehaelter ? View.GONE : View.VISIBLE);
+        binding.cardMenge.setVisibility(artikel.istBehaelter ? View.GONE : View.VISIBLE);
 
         binding.textGescannt.setVisibility(artikel.zuletztGescannt == null
                 ? View.GONE : View.VISIBLE);
@@ -346,9 +349,14 @@ public class ArtikelDetailActivity extends AppCompatActivity {
      */
     private void behaelterZeichnen(Artikel artikel) {
         binding.gruppeLiegtIn.setVisibility(View.GONE);
-        if (artikel.behaelterKennung != null && !artikel.behaelterKennung.isEmpty()) {
+        binding.buttonStandortWechseln.setVisibility(View.VISIBLE);
+        if (!artikel.istBehaelter
+                && artikel.behaelterKennung != null && !artikel.behaelterKennung.isEmpty()) {
             repository.ladeNachKennung(artikel.behaelterKennung, behaelter -> {
                 binding.gruppeLiegtIn.setVisibility(View.VISIBLE);
+                // Der Ort kommt vom Behaelter - umziehen heisst, ihn umzuziehen.
+                binding.buttonStandortWechseln.setVisibility(
+                        behaelter != null && behaelter.istBehaelter ? View.GONE : View.VISIBLE);
                 binding.buttonLiegtIn.setText(behaelter == null
                         ? artikel.behaelterKennung : behaelter.name);
                 binding.buttonLiegtIn.setOnClickListener(behaelter == null ? null : v ->

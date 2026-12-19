@@ -6,6 +6,7 @@ import de.tagstock.server.daten.Bilderdienst;
 import de.tagstock.server.daten.KategorieDaten;
 import de.tagstock.server.daten.ProtokollDaten;
 import de.tagstock.server.dienst.Packungen;
+import de.tagstock.server.dienst.Behaelterort;
 import de.tagstock.server.dienst.Zusammenfuehrung;
 import de.tagstock.server.modell.Artikel;
 import de.tagstock.server.modell.Benutzer;
@@ -84,16 +85,18 @@ public class SyncController {
     private final AnfrageDaten anfrageDaten;
     private final Bilderdienst bilder;
     private final Zugriff zugriff;
+    private final Behaelterort ort;
 
     public SyncController(ArtikelDaten artikelDaten, KategorieDaten kategorieDaten,
                           ProtokollDaten protokollDaten, AnfrageDaten anfrageDaten,
-                          Bilderdienst bilder, Zugriff zugriff) {
+                          Bilderdienst bilder, Zugriff zugriff, Behaelterort ort) {
         this.artikelDaten = artikelDaten;
         this.kategorieDaten = kategorieDaten;
         this.protokollDaten = protokollDaten;
         this.anfrageDaten = anfrageDaten;
         this.bilder = bilder;
         this.zugriff = zugriff;
+        this.ort = ort;
     }
 
     /** Alles, was sich seit dem angegebenen Zeitpunkt geaendert hat. */
@@ -186,6 +189,7 @@ public class SyncController {
                 return new Zuordnung(artikel.lokaleId, belegt.id, false,
                         "Kennung gehört bereits zu „" + belegt.name + "“");
             }
+            ort.uebernehmen(teamId, artikel);
             Artikel angelegt = artikelDaten.anlegen(artikel);
             protokollDaten.anlegen(eintrag(teamId, angelegt, "Artikel erstellt", null,
                     angelegt.name, benutzer.name));
@@ -233,7 +237,11 @@ public class SyncController {
             // Das Geraet hat das Bild entfernt - dann muss es auch hier weg.
             bilder.entfernen(teamId, server.id);
         }
+        // Auch eine aeltere App, die die Regel nicht kennt: Was in einem
+        // Behaelter liegt, steht dort - und zieht mit, wenn er umzieht.
+        ort.uebernehmen(teamId, neu);
         artikelDaten.aktualisieren(neu);
+        ort.weitergeben(teamId, neu, benutzer.name);
         return new Zuordnung(artikel.lokaleId, server.id, true, null);
     }
 
